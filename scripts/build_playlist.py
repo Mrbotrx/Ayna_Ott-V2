@@ -11,7 +11,7 @@ import requests
 # Settings
 # ----------------------------------------------------------------------------
 API_URL = os.environ.get("OTT_API_URL", "").strip()
-OUT_FILE = os.environ.get("OUT_FILE", "Playlist/bdott.m3u")
+OUT_FILE = os.environ.get("OUT_FILE", "Playlist/bdottkbprotv.m3u")
 MAX_PAGES = int(os.environ.get("MAX_PAGES", "500"))
 CHECK_WORKERS = int(os.environ.get("CHECK_WORKERS", "20"))
 CHECK_TIMEOUT = float(os.environ.get("CHECK_TIMEOUT", "8"))
