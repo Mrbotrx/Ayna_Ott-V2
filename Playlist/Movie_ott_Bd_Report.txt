@@ -1,6 +1,6 @@
 MOVIE OTT BD UPDATE REPORT
 =============================================
-Generated: 2026-12-01 13:10:41 Asia/Dhaka
+Generated: 2026-12-01 19:06:21 Asia/Dhaka
 
 Total Movies: 347
 Playable Movies: 21
@@ -302,9 +302,9 @@ Stream unavailable: 325
   - The Pirates In an Adventure with Scientists (2025)
   - Chaahat (2025)
   - Dishoom (2025)
+  - Drishyam (2025)
   - Pan (2026)
   - Lafangey Parindey (2025)
-  - Drishyam (2025)
   - Date Night (2025)
   - Prem Ratan Dhan Payo (2025)
   - Man of Steel (2026)
