@@ -39,7 +39,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Playlist/bdott.m3u
+          git add Playlist/bdottkbprotv.m3u
           git diff --cached --quiet && echo "No playlist changes." && exit 0
           git commit -m "Update bdott playlist $(date -u +'%Y-%m-%d %H:%M UTC')"
           git push
