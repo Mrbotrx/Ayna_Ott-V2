@@ -1,13 +1,14 @@
 """
-Ayna OTT V2 - FINAL FIX (Exact Field Mapping)
-===============================================
-✅ stream.url         → main m3u8 (stream.urls null ignore)
-✅ images.poster_url  → logo (prepend https://web.aynaott.com if starts with /)
-✅ title              → channel name
-✅ taxonomies.category[].slug → group (e.g. "channel-bangla")
-✅ Sequential ID : 01 (pinned), 02+ channels
-✅ Deep-scan fallback for any .m3u8 anywhere
-✅ Speed sort + Auto group + Dedupe by URL
+Ayna OTT V2 - FINAL (Title from 'title', All Working M3U8)
+===========================================================
+✅ Channel Name  : title (slug="" হলেও title থেকে নাম)
+✅ Stream        : stream.url primary + deep-scan fallback
+✅ Logo          : images.poster_url + prepend https://web.aynaott.com
+✅ Group         : taxonomies.category[].slug (prettify) / title
+✅ All channels  : item-এ m3u8 থাকলেই ধরা হয় (title না থাকলে "Channel N")
+✅ Sequential ID : 01 pinned, 02+ channels
+✅ Working only  : HEAD → GET fallback validation
+✅ Speed sort + Dedupe by URL
 """
 
 import os
@@ -190,9 +191,18 @@ def find_items(data, depth=0):
 # ================= EXACT FIELD EXTRACTORS =================
 
 def extract_name(it):
-    """title → name → slug → ..."""
-    for k in ("title", "name", "channel_name", "display_name",
-              "tv_name", "label", "title_en", "title_bn", "slug"):
+    """
+    PRIMARY: title (even when slug="")
+    Fallback: name / channel_name / etc.
+    """
+    # Priority 1: title
+    v = it.get("title")
+    if isinstance(v, str) and v.strip():
+        return v.strip()
+
+    # Priority 2: other name-like keys
+    for k in ("name", "channel_name", "display_name", "tv_name",
+              "label", "title_en", "title_bn", "slug"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
             return v.strip()
@@ -201,7 +211,8 @@ def extract_name(it):
                 vv = v.get(kk)
                 if isinstance(vv, str) and vv.strip():
                     return vv.strip()
-    # translations
+
+    # Priority 3: translations
     tr = it.get("translations")
     if isinstance(tr, list):
         for t in tr:
@@ -209,21 +220,27 @@ def extract_name(it):
                 vv = t.get("title") or t.get("name")
                 if isinstance(vv, str) and vv.strip():
                     return vv.strip()
+
     return ""
 
+def fix_logo_url(url):
+    """'/storage/...' → 'https://web.aynaott.com/storage/...'"""
+    if not url or not isinstance(url, str):
+        return ""
+    url = url.strip()
+    if url.startswith("http://") or url.startswith("https://"):
+        return url
+    if url.startswith("//"):
+        return "https:" + url
+    return IMG_BASE.rstrip("/") + "/" + url.lstrip("/")
+
 def extract_logo(it):
-    """
-    images.poster_url  → main source
-    If starts with '/' → prepend IMG_BASE
-    Fallback: any image key
-    """
-    # 1) EXACT: images.poster_url
+    """images.poster_url primary → other image keys"""
     images = it.get("images")
     if isinstance(images, dict):
         poster = images.get("poster_url")
         if isinstance(poster, str) and poster.strip():
             return fix_logo_url(poster)
-        # other image fields
         for k in ("thumbnail_url", "poster_wide_url", "thumbnail_wide_url",
                   "logo", "logo_url", "icon", "icon_url", "image", "url"):
             v = images.get(k)
@@ -237,51 +254,30 @@ def extract_logo(it):
                     if isinstance(v, str) and v.strip():
                         return fix_logo_url(v)
 
-    # 2) top-level image keys
     for k in ("poster_url", "logo", "logo_url", "icon", "icon_url",
               "image", "image_url", "thumbnail", "thumbnail_url", "cover_url"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
             return fix_logo_url(v)
-
     return ""
 
-def fix_logo_url(url):
-    """'/storage/...' → 'https://web.aynaott.com/storage/...'"""
-    if not url or not isinstance(url, str):
-        return ""
-    url = url.strip()
-    if url.startswith("http://") or url.startswith("https://"):
-        return url
-    if url.startswith("//"):
-        return "https:" + url
-    # prepend base
-    return IMG_BASE.rstrip("/") + "/" + url.lstrip("/")
-
 def extract_group(it, name):
-    """
-    taxonomies.category[].slug → group  (e.g. 'channel-bangla')
-    Then fallback to .title
-    Then fallback to name detection
-    """
+    """taxonomies.category[].slug → prettified, then .title, then name detect"""
     tax = it.get("taxonomies")
     if isinstance(tax, dict):
         cats = tax.get("category") or tax.get("categories") or []
         if isinstance(cats, list):
             for c in cats:
                 if isinstance(c, dict):
-                    # priority: slug
                     slug = (c.get("slug") or "").strip()
                     if slug and slug.lower() not in ("channels", "channel-channels"):
                         return prettify_slug(slug)
-                    # fallback: title
                     t = (c.get("title") or c.get("name") or "").strip()
                     if t and t.lower() not in ("channels", "channel-channels"):
                         return t
                 elif isinstance(c, str) and c.strip():
                     if c.lower() not in ("channels", "channel-channels"):
                         return prettify_slug(c.strip())
-    # direct genre/category
     for k in ("genre", "category", "categories"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
@@ -290,9 +286,10 @@ def extract_group(it, name):
 
 def extract_stream(it):
     """
-    stream.url → main source
-    If stream.urls is a list → check each
-    Fallback: deep-scan whole item
+    stream.url primary
+    stream.urls list (skip null)
+    top-level url keys
+    deep-scan fallback
     """
     st = it.get("stream")
     if isinstance(st, dict):
@@ -310,7 +307,7 @@ def extract_stream(it):
                         return uu
                 elif isinstance(u, str) and ".m3u8" in u.lower():
                     return u
-        # 3) other stream keys
+        # 3) alternate stream keys
         for k in ("hls_url", "playlist_url", "src", "link"):
             v = st.get(k)
             if isinstance(v, str) and ".m3u8" in v.lower():
@@ -326,7 +323,6 @@ def extract_stream(it):
     deep = find_m3u8_deep(it)
     if deep:
         return next(iter(deep))
-
     return ""
 
 # ================= PARSE =================
@@ -349,7 +345,11 @@ def parse_api_response(data):
         if not stream:
             continue
 
-        name = extract_name(it) or f"Channel {idx+1}"
+        # Name: title priority (slug empty হলেও title নিবে)
+        name = extract_name(it)
+        if not name:
+            name = f"Channel {idx+1}"
+
         logo = extract_logo(it)
         group = extract_group(it, name)
 
@@ -364,7 +364,7 @@ def parse_api_response(data):
             "group": group,
         })
 
-    # fallback: items না থাকলে page-level URL
+    # fallback: item না থাকলে page-level URL
     if not out and page_urls:
         for i, u in enumerate(page_urls):
             out.append({
@@ -378,8 +378,6 @@ def parse_api_response(data):
     for x in out[:5]:
         logo_flag = "Y" if x['logo'] else "N"
         print(f"    → {x['name']} | logo={logo_flag} | {x['group']}")
-        if x['logo']:
-            print(f"       logo: {x['logo'][:80]}")
     return out
 
 # ================= FETCH =================
