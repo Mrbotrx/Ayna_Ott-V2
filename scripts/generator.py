@@ -1,9 +1,12 @@
 """
 Ayna OTT V2 - Live TV M3U8 Playlist Generator
-✅ যেকোনো JSON key থেকে list খুঁজে বের করে
-✅ stream.url, images.poster_url, title, taxonomies.category
-✅ শুধু working .m3u8
-✅ Auto group + speed sort (fast আগে)
+================================================
+✅ New API : /api/v5/pages/live-tvs/blocks
+✅ Any JSON key → list finder (blocks-aware)
+✅ stream.url / hls_url / playlist_url / urls[] / top-level url
+✅ images.poster_url, title, taxonomies.category
+✅ Only working .m3u8 (HEAD then GET fallback)
+✅ Auto group + speed sort (fast first)
 """
 
 import os
@@ -15,15 +18,13 @@ import aiohttp
 from datetime import datetime, timezone, timedelta
 
 # ================= CONFIG =================
-API_BASE = os.environ.get("AYNA_API_BASE", "").strip()
-if not API_BASE:
-    print("[!] AYNA_API_BASE secret not set. Aborting.")
-    sys.exit(0)
+API_BASE = (os.environ.get("AYNA_API_BASE", "").strip()
+            or "https://web.aynaott.com/api/v5").rstrip("/")
+SLUG       = (os.environ.get("AYNA_SLUG", "").strip() or "live-tvs")
+PER_PAGE   = int(os.environ.get("AYNA_PER_PAGE", "18"))
+START_PAGE = int(os.environ.get("AYNA_START_PAGE", "1"))
+END_PAGE   = int(os.environ.get("AYNA_END_PAGE", "18"))
 
-SLUG        = os.environ.get("AYNA_SLUG", "ntv")
-PER_PAGE    = 18
-START_PAGE  = 1
-END_PAGE    = 18
 OUTPUT      = "Playlist/mrbotrx_ayna.m3u8"
 TIMEOUT     = 15
 CONCURRENCY = 25
@@ -34,9 +35,9 @@ TELEGRAM    = "https://t.me/iptvlinksm3u8"
 PLAYLIST_ID = "Mrbotrx_ayna.m3u8"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-A536E) "
-                  "AppleWebKit/537.36 (KHTML, like Gecko) "
-                  "Chrome/120.0.0.0 Mobile Safari/537.36",
+    "User-Agent": ("Mozilla/5.0 (Linux; Android 13; SM-A536E) "
+                   "AppleWebKit/537.36 (KHTML, like Gecko) "
+                   "Chrome/120.0.0.0 Mobile Safari/537.36"),
     "Accept": "application/json, text/plain, */*",
     "Accept-Language": "en-US,en;q=0.9,bn;q=0.8",
     "Referer": "https://web.aynaott.com/",
@@ -67,7 +68,8 @@ def http_get(url, params=None):
             r = cffi_requests.get(url, params=params, headers=HEADERS,
                                   timeout=TIMEOUT, impersonate="chrome120")
         return r
-    except Exception:
+    except Exception as e:
+        print(f"[!] http_get error: {e}")
         if USE_CFFI:
             try:
                 return cffi_requests.get(url, params=params, headers=HEADERS,
@@ -112,24 +114,32 @@ def detect_group(name):
                 return group
     return "General"
 
-# ================= UNIVERSAL LIST FINDER =================
+# ================= UNIVERSAL LIST FINDER (blocks-aware) =================
 def find_items(data, depth=0):
-    """
-    যেকোনো JSON structure থেকে list-of-dict বের করে।
-    depth limit 6, infinite recursion নিরাপদ।
-    """
-    if depth > 6:
+    if depth > 8:
         return []
-
-    # data নিজেই list
     if isinstance(data, list):
         dicts = [x for x in data if isinstance(x, dict)]
-        if dicts:
-            return dicts
-        return []
-
+        return dicts if dicts else []
     if isinstance(data, dict):
-        # Priority keys
+        # 1) blocks structure
+        blocks = data.get("blocks")
+        if isinstance(blocks, list):
+            collected = []
+            for b in blocks:
+                if not isinstance(b, dict):
+                    continue
+                for key in ("items", "data", "results", "contents",
+                            "channels", "list", "records", "rows",
+                            "videos", "live_tvs", "live-tvs", "related"):
+                    v = b.get(key)
+                    if isinstance(v, list):
+                        collected.extend(x for x in v if isinstance(x, dict))
+                    elif isinstance(v, dict):
+                        collected.extend(find_items(v, depth + 1))
+            if collected:
+                return collected
+        # 2) priority keys
         for k in ("data", "items", "results", "related", "streams",
                   "contents", "channels", "list", "records", "rows",
                   "videos", "live_tvs", "live-tvs"):
@@ -142,13 +152,11 @@ def find_items(data, depth=0):
                 r = find_items(v, depth + 1)
                 if r:
                     return r
-
-        # Fallback: সব values scan
+        # 3) deep scan
         for v in data.values():
             r = find_items(v, depth + 1)
             if r:
                 return r
-
     return []
 
 # ================= PARSE =================
@@ -163,7 +171,6 @@ def parse_api_response(data):
     items = find_items(data)
     print(f"[i] find_items → {len(items)} items")
     if not items:
-        # DEBUG: top-level keys দেখাও
         if isinstance(data, dict):
             print(f"[DEBUG] top keys = {list(data.keys())}")
             print(f"[DEBUG] sample   = {str(data)[:400]}")
@@ -174,12 +181,11 @@ def parse_api_response(data):
         if not isinstance(it, dict):
             continue
 
-        # নাম
         name = it.get("title") or it.get("name") or it.get("slug")
         if not name:
             continue
 
-        # লোগো
+        # logo
         logo = ""
         images = it.get("images") or {}
         if isinstance(images, dict):
@@ -188,22 +194,26 @@ def parse_api_response(data):
                     or images.get("thumbnail_wide_url") or "")
         logo = fix_logo(logo)
 
-        # স্ট্রিম (.m3u8)
+        # stream
         stream = ""
         st = it.get("stream") or {}
         if isinstance(st, dict):
-            stream = st.get("url") or ""
+            stream = (st.get("url")
+                      or st.get("hls_url")
+                      or st.get("playlist_url") or "")
             if not stream and isinstance(st.get("urls"), list) and st["urls"]:
                 first = st["urls"][0]
                 if isinstance(first, dict):
                     stream = first.get("url", "")
                 elif isinstance(first, str):
                     stream = first
+        if not stream:
+            stream = it.get("url") or it.get("hls_url") or ""
 
         if not stream or ".m3u8" not in stream:
             continue
 
-        # গ্রুপ
+        # group
         group = None
         tax = it.get("taxonomies") or {}
         if isinstance(tax, dict):
@@ -230,14 +240,15 @@ def parse_api_response(data):
 
 # ================= FETCH =================
 def fetch_page(page):
-    url = f"{API_BASE}/browse/live-tvs/{SLUG}/related"
-    params = {"per_page": PER_PAGE, "sort": "similarity", "page": page}
+    url = f"{API_BASE}/pages/{SLUG}/blocks"
+    params = {"per_page": PER_PAGE, "page": page, "sort": "similarity"}
     r = http_get(url, params=params)
     if not r:
         print(f"[!] page={page} network fail")
         return None
     print(f"[i] page={page} status={r.status_code} size={len(r.content)}")
     if r.status_code != 200:
+        print(f"[DEBUG] body = {r.text[:300]}")
         return None
     try:
         return r.json()
@@ -304,7 +315,9 @@ def build_header(count):
 
 # ================= WRITE =================
 def write_playlist(channels):
-    os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
+    out_dir = os.path.dirname(OUTPUT) or "."
+    os.makedirs(out_dir, exist_ok=True)
+
     channels.sort(key=lambda c: (c.get("speed_ms", 999999),
                                  c.get("group", ""), c["name"]))
     with open(OUTPUT, "w", encoding="utf-8") as f:
@@ -319,12 +332,16 @@ def write_playlist(channels):
                 f'{ch["url"]}\n'
             )
     print(f"[✓] Saved {len(channels)} channels → {OUTPUT}")
+
     from collections import Counter
     for g, cnt in Counter(c["group"] for c in channels).most_common():
         print(f"    • {g}: {cnt}")
 
 # ================= MAIN =================
 def main():
+    print(f"[i] API_BASE = {API_BASE}")
+    print(f"[i] SLUG     = {SLUG}")
+
     all_channels = {}
     for page in range(START_PAGE, END_PAGE + 1):
         data = fetch_page(page)
@@ -335,7 +352,9 @@ def main():
             print(f"[!] page={page} no channel, stop")
             break
         for ch in items:
-            all_channels.setdefault(ch["name"].lower(), ch)
+            key = ch["name"].lower().strip()
+            if key not in all_channels:
+                all_channels[key] = ch
         print(f"[i] page={page} → total unique={len(all_channels)}")
 
     print(f"[i] Total unique (raw): {len(all_channels)}")
