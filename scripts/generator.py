@@ -1,527 +1,460 @@
+#!/usr/bin/env python3
 """
-Ayna OTT V2 - FINAL FIXED (Exact Field Mapping)
-=================================================
-Name     : item.slug → prettify ("channel-i" → "Channel I")
-Logo     : images.thumbnail_url + prepend https://web.aynaott.com
-Stream   : stream.url (urls null ignore) + deep-scan fallback
-Category : item.type → prettify ("live-tvs" → "Live TVs")
-ID       : auto (01 pinned, 02+ channels)
-Pages    : next_url / next_cursor follow (all pages, loop-safe)
-Only working m3u8, speed sort, dedupe by URL
+Generate Playlist/Mrbotrx_ayna.m3u8 from the Ayna live-TV blocks API.
+
+Pipeline
+  1. Follow next_url through every page (loop-safe).
+  2. Map each item: slug -> name, thumbnail_url -> logo, stream.url -> stream,
+     type -> group, sequential id.
+  3. Deep-scan every payload (depth <= 15) for extra .m3u8 URLs.
+  4. Validate each stream: HEAD first, GET fallback. Keep working streams only.
+  5. Dedupe by URL, sort fastest first, write the playlist with a header.
 """
 
-import os
-import re
-import time
+from __future__ import annotations
+
 import asyncio
-import requests
+import logging
+import re
+import sys
+import time
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+from urllib.parse import urljoin
+
 import aiohttp
-from datetime import datetime, timezone, timedelta
+import requests
+from bs4 import BeautifulSoup
 
-# ================= CONFIG =================
-API_BASE = (os.environ.get("AYNA_API_BASE", "").strip()
-            or "https://web.aynaott.com/api/v5").rstrip("/")
-SLUG       = (os.environ.get("AYNA_SLUG", "").strip() or "live-tvs")
-MAX_PAGES  = int(os.environ.get("AYNA_MAX_PAGES", "1000"))
-
-OUTPUT        = "Playlist/mrbotrx_ayna.m3u8"
-TIMEOUT       = 20
-CONCURRENCY   = 30
-IMG_BASE      = "https://web.aynaott.com"
-DEFAULT_GROUP = "Live TV"
-
-AUTHOR      = "Mrbotrx"
-TELEGRAM    = "https://t.me/iptvlinksm3u8"
-PLAYLIST_ID = "Mrbotrx_ayna.m3u8"
-
-HEADERS = {
-    "User-Agent": ("Mozilla/5.0 (Linux; Android 13; SM-A536E) "
-                   "AppleWebKit/537.36 (KHTML, like Gecko) "
-                   "Chrome/120.0.0.0 Mobile Safari/537.36"),
-    "Accept": "application/json, text/plain, */*",
-    "Accept-Language": "en-US,en;q=0.9,bn;q=0.8",
-    "Referer": "https://web.aynaott.com/",
-    "Origin":  "https://web.aynaott.com",
-}
-
-PINNED_ENTRY = (
-    '#EXTINF:-1 tvg-id="01" tvg-name="01 IPTV LINKS" '
-    'tvg-logo="https://raw.githubusercontent.com/Mrbotrx/Mrbotrx/refs/heads/main/IPTV_LINKS_LOGO.jpg" '
-    'group-title="IPTV",01 IPTV LINKS\n'
-    'https://github.com/Mrbotrx/Mrbotrx/raw/refs/heads/main/IPTV_LINKS_VIDEO.mp4\n'
-)
-
-# ================= HTTP =================
 try:
     from curl_cffi import requests as cffi_requests
-    USE_CFFI = True
-    print("[i] curl_cffi available")
-except Exception:
+except ImportError:  # optional fallback for bot-protected responses
     cffi_requests = None
-    USE_CFFI = False
-    print("[i] curl_cffi not installed")
 
-def http_get(url):
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
-        if r.status_code in (403, 503) and USE_CFFI:
-            r = cffi_requests.get(url, headers=HEADERS,
-                                  timeout=TIMEOUT, impersonate="chrome120")
-        return r
-    except Exception:
-        if USE_CFFI:
-            try:
-                return cffi_requests.get(url, headers=HEADERS,
-                                         timeout=TIMEOUT, impersonate="chrome120")
-            except Exception:
-                pass
-    return None
 
-# ================= HELPERS =================
-def prettify_slug(slug):
-    """'channel-i' → 'Channel I' | 'live-tvs' → 'Live TVs'"""
-    if not slug or not isinstance(slug, str):
-        return ""
-    parts = [w for w in re.split(r"[-_]+", slug.strip()) if w]
-    return " ".join(w.capitalize() for w in parts) if parts else ""
+# --------------------------------------------------------------------------- #
+# Configuration
+# --------------------------------------------------------------------------- #
 
-M3U8_RE = re.compile(r'https?://[^\s"\'<>\\]+?\.m3u8[^\s"\'<>\\]*', re.IGNORECASE)
+BASE_URL = "https://web.aynaott.com"
+API_URL = f"{BASE_URL}/api/v5/pages/live-tvs/blocks"
 
-def find_m3u8_deep(obj, depth=0, max_depth=15, seen=None):
-    if seen is None:
-        seen = set()
-    if depth > max_depth:
-        return seen
-    if isinstance(obj, str):
-        for m in M3U8_RE.findall(obj):
-            seen.add(m)
-        return seen
-    if isinstance(obj, list):
-        for x in obj:
-            find_m3u8_deep(x, depth + 1, max_depth, seen)
-        return seen
-    if isinstance(obj, dict):
-        for v in obj.values():
-            find_m3u8_deep(v, depth + 1, max_depth, seen)
-        return seen
-    return seen
+ROOT_DIR = Path(__file__).resolve().parent.parent
+PLAYLIST_NAME = "Mrbotrx_ayna.m3u8"
+OUTPUT_PATH = ROOT_DIR / "Playlist" / PLAYLIST_NAME
 
-# ================= ITEM FINDER =================
-def find_items(data, depth=0):
-    """শুধু blocks[].items[] — block.title="Channels" ignore"""
-    if depth > 8:
-        return []
-    if isinstance(data, list):
-        dicts = [x for x in data if isinstance(x, dict)]
-        return dicts if dicts else []
-    if isinstance(data, dict):
-        blocks = data.get("blocks")
-        if isinstance(blocks, list):
-            collected = []
-            for b in blocks:
-                if not isinstance(b, dict):
-                    continue
-                for key in ("items", "data"):
-                    v = b.get(key)
-                    if isinstance(v, list):
-                        collected.extend(x for x in v if isinstance(x, dict))
-            if collected:
-                return collected
-        for k in ("items", "data", "results", "related", "channels",
-                  "list", "records", "rows", "videos"):
-            v = data.get(k)
-            if isinstance(v, list):
-                dicts = [x for x in v if isinstance(x, dict)]
-                if dicts:
-                    return dicts
-            if isinstance(v, dict):
-                r = find_items(v, depth + 1)
-                if r:
-                    return r
-        for k, v in data.items():
-            if k == "blocks":
-                continue
-            r = find_items(v, depth + 1)
-            if r:
-                return r
-    return []
+AUTHOR = "Mrbotrx"
+TELEGRAM = "https://t.me/iptvlinksm3u8"
 
-# ================= NAME (from slug) =================
-def extract_name(it):
-    """
-    Priority 1: slug → prettify  ("channel-i" → "Channel I")
-    Priority 2: title  (fallback যদি slug খালি থাকে)
-    NEVER from block.title="Channels" or category
-    """
-    # 1) slug (primary — আপনার নির্দেশনা)
-    v = it.get("slug")
-    if isinstance(v, str) and v.strip():
-        p = prettify_slug(v.strip())
-        if p:
-            return p
+# Entry 01 is always this pinned "IPTV LINKS" entry (not validated).
+PINNED_NAME = "IPTV LINKS"
+PINNED_GROUP = "Pinned"
+PINNED_URL = TELEGRAM  # change if the pinned entry should point elsewhere
 
-    # 2) title (fallback)
-    v = it.get("title")
-    if isinstance(v, str) and v.strip():
-        return v.strip()
+MAX_PAGES = 200
+MAX_SCAN_DEPTH = 15
+REQUEST_TIMEOUT = 15
+VALIDATE_CONCURRENCY = 40
+LOCAL_TZ = timezone(timedelta(hours=6))  # Asia/Dhaka, no DST
 
-    # 3) other name keys
-    for k in ("name", "channel_name", "display_name", "tv_name", "label"):
-        v = it.get(k)
-        if isinstance(v, str) and v.strip():
-            return v.strip()
-    return ""
+USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+)
+HEADERS = {
+    "User-Agent": USER_AGENT,
+    "Accept": "application/json",
+    "Referer": BASE_URL + "/",
+}
+TIMEOUT = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT)
 
-# ================= LOGO (thumbnail_url) =================
-def fix_logo_url(url):
-    if not url or not isinstance(url, str):
-        return ""
+WORD_OVERRIDES = {"tv": "TV", "tvs": "TVs", "hd": "HD", "uhd": "UHD", "sd": "SD"}
+FALLBACK_GROUP = "Live TV"
+
+ABS_M3U8_RE = re.compile(r"https?://[^\s\"'<>]+?\.m3u8[^\s\"'<>]*", re.IGNORECASE)
+REL_M3U8_RE = re.compile(r"(?<![\w/:])/(?!/)[^\s\"'<>]+?\.m3u8[^\s\"'<>]*", re.IGNORECASE)
+
+log = logging.getLogger("ayna")
+
+
+@dataclass
+class Channel:
+    name: str
+    url: str
+    group: str = FALLBACK_GROUP
+    logo: str = ""
+    latency: float = float("inf")
+
+
+# --------------------------------------------------------------------------- #
+# Helpers
+# --------------------------------------------------------------------------- #
+
+def prettify(text: str) -> str:
+    """'channel-i' -> 'Channel I', 'live-tvs' -> 'Live TVs'."""
+    out = []
+    for word in (w for w in re.split(r"[-_\s]+", text.strip()) if w):
+        low = word.lower()
+        if low in WORD_OVERRIDES:
+            out.append(WORD_OVERRIDES[low])
+        elif word.isupper():
+            out.append(word)
+        else:
+            out.append(word[:1].upper() + word[1:])
+    return " ".join(out)
+
+
+def absolute(url: str) -> str:
+    """Prepend the site origin to relative paths such as /storage/...; keep absolute URLs."""
     url = url.strip()
     if not url:
         return ""
-    if url.startswith("http://") or url.startswith("https://"):
+    if url.startswith(("http://", "https://")):
         return url
-    if url.startswith("//"):
-        return "https:" + url
-    return IMG_BASE.rstrip("/") + "/" + url.lstrip("/")
+    return f"{BASE_URL}/{url.lstrip('/')}"
 
-def extract_logo(it):
-    """
-    Primary: images.thumbnail_url
-    Fallback: images.poster_url → other image keys
-    """
-    images = it.get("images")
-    if isinstance(images, dict):
-        # 1) thumbnail_url (আপনার নির্দেশনা)
-        v = images.get("thumbnail_url")
-        if isinstance(v, str) and v.strip():
-            return fix_logo_url(v)
-        # 2) poster_url
-        v = images.get("poster_url")
-        if isinstance(v, str) and v.strip():
-            return fix_logo_url(v)
-        # 3) other image keys
-        for k in ("poster_wide_url", "thumbnail_wide_url",
-                  "logo", "logo_url", "icon", "icon_url", "image", "url"):
-            v = images.get(k)
-            if isinstance(v, str) and v.strip():
-                return fix_logo_url(v)
-    if isinstance(images, list) and images:
-        for im in images:
-            if isinstance(im, dict):
-                for k in ("thumbnail_url", "poster_url", "url", "src"):
-                    v = im.get(k)
-                    if isinstance(v, str) and v.strip():
-                        return fix_logo_url(v)
-    for k in ("thumbnail_url", "poster_url", "logo", "logo_url", "icon",
-              "image", "image_url", "thumbnail", "cover_url"):
-        v = it.get(k)
-        if isinstance(v, str) and v.strip():
-            return fix_logo_url(v)
-    return ""
 
-# ================= GROUP (from type) =================
-def extract_group(it):
-    """
-    Primary: item.type → prettify ("live-tvs" → "Live TVs")
-    Fallback: taxonomies.category[].slug/title
-    Final fallback: "Live TV"
-    """
-    # 1) type field (আপনার নির্দেশনা)
-    v = it.get("type")
-    if isinstance(v, str) and v.strip():
-        p = prettify_slug(v.strip())
-        if p:
-            return p
+def hint_to_name(hint: str | None) -> str:
+    if not hint:
+        return FALLBACK_GROUP
+    if re.fullmatch(r"[a-z0-9_-]+", hint):
+        return prettify(hint)
+    return hint.strip()
 
-    # 2) taxonomies.category
-    tax = it.get("taxonomies")
-    if isinstance(tax, dict):
-        cats = tax.get("category") or tax.get("categories") or []
-        if isinstance(cats, list):
-            for c in cats:
-                if isinstance(c, dict):
-                    slug = (c.get("slug") or "").strip()
-                    if slug and slug.lower() not in ("channels", "channel-channels"):
-                        p = prettify_slug(slug)
-                        if p:
-                            return p
-                    t = (c.get("title") or c.get("name") or "").strip()
-                    if t and t.lower() not in ("channels", "channel-channels"):
-                        return t
-                elif isinstance(c, str) and c.strip():
-                    if c.lower() not in ("channels", "channel-channels"):
-                        p = prettify_slug(c.strip())
-                        if p:
-                            return p
 
-    # 3) genre/category fields
-    for k in ("genre", "category", "categories"):
-        v = it.get(k)
-        if isinstance(v, str) and v.strip():
-            p = prettify_slug(v.strip())
-            if p:
-                return p
+# --------------------------------------------------------------------------- #
+# Fetching and pagination
+# --------------------------------------------------------------------------- #
 
-    return DEFAULT_GROUP
-
-# ================= STREAMS (stream.url) =================
-def extract_streams(it):
-    """
-    stream.url primary. stream.urls null → ignore.
-    Deep-scan fallback.
-    """
-    urls = []
-    st = it.get("stream")
-    if isinstance(st, dict):
-        # 1) stream.url (main)
-        v = st.get("url")
-        if isinstance(v, str) and ".m3u8" in v.lower() and v.startswith("http"):
-            urls.append(v)
-        # 2) stream.urls list (null হলে skip)
-        if isinstance(st.get("urls"), list):
-            for u in st["urls"]:
-                if isinstance(u, dict):
-                    uu = u.get("url") or u.get("src")
-                    if isinstance(uu, str) and ".m3u8" in uu.lower():
-                        urls.append(uu)
-                elif isinstance(u, str) and ".m3u8" in u.lower():
-                    urls.append(u)
-        # 3) alternate keys
-        for k in ("hls_url", "playlist_url", "src", "link"):
-            v = st.get(k)
-            if isinstance(v, str) and ".m3u8" in v.lower():
-                urls.append(v)
-
-    # top-level fallback
-    for k in ("url", "hls_url", "playlist_url", "stream_url", "src", "link"):
-        v = it.get(k)
-        if isinstance(v, str) and ".m3u8" in v.lower() and v.startswith("http"):
-            urls.append(v)
-
-    # deep-scan
-    urls.extend(find_m3u8_deep(it))
-    return list(dict.fromkeys(urls))
-
-# ================= PARSE =================
-def parse_api_response(data):
-    items = find_items(data)
-    page_urls = list(find_m3u8_deep(data))
-    print(f"[i] find_items → {len(items)} | page m3u8 → {len(page_urls)}")
-
-    out = []
-    seen_urls = set()
-
-    for idx, it in enumerate(items):
-        if not isinstance(it, dict):
-            continue
-
-        urls_in_item = extract_streams(it)
-        if not urls_in_item:
-            continue
-
-        name  = extract_name(it) or f"Channel {idx+1}"
-        logo  = extract_logo(it)
-        group = extract_group(it)
-
-        for u in urls_in_item:
-            if u in seen_urls:
-                continue
-            seen_urls.add(u)
-            out.append({
-                "name":  name,
-                "logo":  logo,
-                "url":   u,
-                "group": group,
-            })
-            break  # one stream per item
-
-    # page fallback (item-less)
-    if not out and page_urls:
-        for i, u in enumerate(page_urls):
-            if u in seen_urls:
-                continue
-            seen_urls.add(u)
-            out.append({
-                "name":  f"Live {i+1}",
-                "logo":  "",
-                "url":   u,
-                "group": DEFAULT_GROUP,
-            })
-
-    print(f"[i] Parsed {len(out)} m3u8 from page")
-    for x in out[:3]:
-        print(f"    → {x['name']} | logo={'Y' if x['logo'] else 'N'} | {x['group']}")
-        if x['logo']:
-            print(f"       logo: {x['logo'][:90]}")
-    return out
-
-# ================= FETCH =================
-def fetch_page(url):
-    r = http_get(url)
-    if not r:
-        print(f"[!] fetch fail: {url[:100]}")
-        return None
-    print(f"[i] status={r.status_code} size={len(r.content)}")
-    if r.status_code != 200:
-        print(f"[DEBUG] body = {r.text[:300]}")
-        return None
+def fetch_json(url: str) -> dict:
+    """GET JSON with requests; fall back to curl_cffi if the site blocks plain clients."""
     try:
-        return r.json()
-    except Exception as e:
-        print(f"[!] json parse fail: {e}")
-        return None
+        resp = requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT)
+        if resp.status_code in (403, 429) and cffi_requests is not None:
+            raise requests.HTTPError(f"blocked with HTTP {resp.status_code}")
+        resp.raise_for_status()
+        return resp.json()
+    except (requests.RequestException, ValueError) as exc:
+        if cffi_requests is None:
+            raise
+        log.warning("requests failed for %s (%s); retrying with curl_cffi", url, exc)
+        resp = cffi_requests.get(url, headers=HEADERS, timeout=REQUEST_TIMEOUT, impersonate="chrome")
+        resp.raise_for_status()
+        return resp.json()
 
-def get_next_url(data):
-    if not isinstance(data, dict):
-        return None
-    pg = data.get("pagination")
-    if not isinstance(pg, dict):
-        return None
-    if pg.get("has_more") is False:
-        return None
-    nxt = pg.get("next_url")
+
+def next_page_url(payload: dict, current: str) -> str | None:
+    """Follow next_url only (resolved against the current page URL)."""
+    nxt = payload.get("next_url")
     if isinstance(nxt, str) and nxt.strip():
-        return nxt.strip()
-    cursor = pg.get("next_cursor")
-    if isinstance(cursor, str) and cursor.strip():
-        return f"{API_BASE}/pages/{SLUG}/blocks?cursor={cursor.strip()}"
+        return urljoin(current, nxt.strip())
     return None
 
-# ================= VALIDATE =================
-async def check_stream(session, url):
-    try:
-        t0 = time.perf_counter()
-        async with session.head(url, timeout=TIMEOUT, allow_redirects=True) as r:
-            dt = int((time.perf_counter() - t0) * 1000)
-            if r.status in (200, 206, 301, 302, 403):
-                return True, dt
-    except Exception:
-        pass
-    try:
-        t0 = time.perf_counter()
-        async with session.get(url, timeout=TIMEOUT) as r:
-            if r.status in (200, 206):
-                chunk = await r.content.read(1024)
-                dt = int((time.perf_counter() - t0) * 1000)
-                if b"#EXTM3U" in chunk or len(chunk) > 0:
-                    return True, dt
-    except Exception:
-        return False, 0
-    return False, 0
 
-async def validate_all(channels):
-    sem = asyncio.Semaphore(CONCURRENCY)
-    connector = aiohttp.TCPConnector(limit=CONCURRENCY, ssl=False)
-    async with aiohttp.ClientSession(connector=connector, headers=HEADERS) as session:
-        async def run(ch):
-            async with sem:
-                alive, ms = await check_stream(session, ch["url"])
-                if alive:
-                    ch["speed_ms"] = ms
-                    print(f"[✓] {ch['name']} ({ms}ms) [{ch.get('group','?')}]")
-                    return ch
-                print(f"[✗] {ch['name']}")
+def collect_pages() -> list[dict]:
+    """Follow next_url until it runs out. Stops on loops, MAX_PAGES, or a failed follow-up page."""
+    pages: list[dict] = []
+    seen: set[str] = set()
+    url: str | None = API_URL
+
+    while url:
+        if url in seen:
+            log.warning("pagination loop detected at %s; stopping", url)
+            break
+        if len(pages) >= MAX_PAGES:
+            log.warning("reached MAX_PAGES=%d; stopping", MAX_PAGES)
+            break
+        seen.add(url)
+
+        try:
+            payload = fetch_json(url)
+        except Exception as exc:
+            if not pages:
+                raise
+            log.warning("page fetch failed at %s (%s); keeping %d page(s)", url, exc, len(pages))
+            break
+
+        if not isinstance(payload, dict):
+            log.warning("unexpected payload type at %s; stopping", url)
+            break
+
+        pages.append(payload)
+        log.info("page %d fetched: %s", len(pages), url)
+        url = next_page_url(payload, url)
+
+    return pages
+
+
+# --------------------------------------------------------------------------- #
+# Extraction
+# --------------------------------------------------------------------------- #
+
+def iter_items(node: Any, depth: int = 0):
+    """Yield every raw channel item: a dict that has a 'stream' key."""
+    if depth > MAX_SCAN_DEPTH:
+        return
+    if isinstance(node, dict):
+        if "stream" in node:
+            yield node
+            return
+        for value in node.values():
+            yield from iter_items(value, depth + 1)
+    elif isinstance(node, list):
+        for value in node:
+            yield from iter_items(value, depth + 1)
+
+
+def map_item(item: dict) -> Channel | None:
+    """
+    Field mapping:
+      name  = slug prettified (fallback: title)
+      logo  = images.thumbnail_url, origin prepended if relative
+      url   = stream.url (stream.urls only when stream.url is empty and urls is not null)
+      group = type prettified (fallback: "Live TV")
+    """
+    stream = item.get("stream")
+    url: str | None = None
+    if isinstance(stream, dict):
+        url = stream.get("url")
+        if not url and stream.get("urls") is not None:
+            urls = stream["urls"]
+            if isinstance(urls, str):
+                url = urls
+            elif isinstance(urls, list):
+                url = next((u for u in urls if isinstance(u, str) and u.strip()), None)
+            elif isinstance(urls, dict):
+                url = next((u for u in urls.values() if isinstance(u, str) and u.strip()), None)
+    if not isinstance(url, str) or not url.strip():
+        return None
+
+    slug = item.get("slug")
+    title = item.get("title")
+    if isinstance(slug, str) and slug.strip():
+        name = prettify(slug)
+    elif isinstance(title, str) and title.strip():
+        name = title.strip()
+    else:
+        return None
+
+    type_ = item.get("type")
+    group = prettify(type_) if isinstance(type_, str) and type_.strip() else FALLBACK_GROUP
+
+    images = item.get("images")
+    thumb = images.get("thumbnail_url") if isinstance(images, dict) else None
+    logo = absolute(thumb) if isinstance(thumb, str) else ""
+
+    return Channel(name=name, url=url.strip(), group=group, logo=logo)
+
+
+def extract_m3u8(text: str) -> list[str]:
+    """Pull .m3u8 URLs from plain text, and from HTML attributes and text when present."""
+    chunks = [text]
+    if "<" in text:
+        soup = BeautifulSoup(text, "html.parser")
+        for tag in soup.find_all(True):
+            for value in tag.attrs.values():
+                chunks.append(" ".join(value) if isinstance(value, list) else str(value))
+        chunks.append(soup.get_text(" "))
+
+    found: list[str] = []
+    for chunk in chunks:
+        found.extend(m.group(0) for m in ABS_M3U8_RE.finditer(chunk))
+        found.extend(urljoin(BASE_URL, m.group(0)) for m in REL_M3U8_RE.finditer(chunk))
+    return list(dict.fromkeys(found))
+
+
+def deep_scan(node: Any, depth: int = 0, hint: str | None = None,
+              out: list[tuple[str, str | None]] | None = None) -> list[tuple[str, str | None]]:
+    """Collect every .m3u8 URL up to MAX_SCAN_DEPTH, with the nearest title/slug as a name hint."""
+    if out is None:
+        out = []
+    if depth > MAX_SCAN_DEPTH:
+        return out
+
+    if isinstance(node, dict):
+        new_hint = node.get("title") or node.get("slug") or hint
+        if not isinstance(new_hint, str):
+            new_hint = hint
+        for value in node.values():
+            deep_scan(value, depth + 1, new_hint, out)
+    elif isinstance(node, list):
+        for value in node:
+            deep_scan(value, depth + 1, hint, out)
+    elif isinstance(node, str) and ".m3u8" in node.lower():
+        for url in extract_m3u8(node):
+            out.append((url, hint))
+    return out
+
+
+def extract_candidates(pages: list[dict]) -> tuple[list[Channel], list[Channel], int]:
+    """Return (mapped channels, deep-scan extras, raw item count)."""
+    mapped: list[Channel] = []
+    scanned: list[Channel] = []
+    raw = 0
+
+    for payload in pages:
+        for item in iter_items(payload):
+            raw += 1
+            channel = map_item(item)
+            if channel:
+                mapped.append(channel)
+        for url, hint in deep_scan(payload):
+            scanned.append(Channel(name=hint_to_name(hint), url=url))
+
+    return mapped, scanned, raw
+
+
+def dedupe(channels: list[Channel]) -> list[Channel]:
+    """Keep the first occurrence of each URL."""
+    seen: set[str] = set()
+    unique: list[Channel] = []
+    for channel in channels:
+        key = channel.url.strip()
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(channel)
+    return unique
+
+
+# --------------------------------------------------------------------------- #
+# Validation
+# --------------------------------------------------------------------------- #
+
+async def probe(session: aiohttp.ClientSession, method: str, url: str) -> float | None:
+    """Return response time in seconds if the URL answers as playable, else None."""
+    start = time.perf_counter()
+    async with session.request(method, url, allow_redirects=True, timeout=TIMEOUT) as resp:
+        if resp.status >= 400:
+            return None
+        ctype = resp.headers.get("Content-Type", "").lower()
+
+        if method == "HEAD":
+            if "text/html" in ctype:
                 return None
-        out = await asyncio.gather(*(run(c) for c in channels))
-    return [r for r in out if r]
+            return time.perf_counter() - start
 
-# ================= WRITE =================
-def build_header(count, raw_count):
-    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    bd = (datetime.now(timezone.utc) + timedelta(hours=6)).strftime("%Y-%m-%d %H:%M BST")
-    return "\n".join([
+        head = await resp.content.read(512)
+        if head.lstrip().startswith(b"#EXTM3U") or "mpegurl" in ctype:
+            return time.perf_counter() - start
+        return None
+
+
+async def check_stream(session: aiohttp.ClientSession, sem: asyncio.Semaphore, url: str) -> float | None:
+    async with sem:
+        for method in ("HEAD", "GET"):
+            try:
+                latency = await probe(session, method, url)
+            except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+                latency = None
+            if latency is not None:
+                return latency
+        return None
+
+
+async def validate(channels: list[Channel]) -> list[Channel]:
+    if not channels:
+        return []
+    sem = asyncio.Semaphore(VALIDATE_CONCURRENCY)
+    connector = aiohttp.TCPConnector(limit=VALIDATE_CONCURRENCY)
+    async with aiohttp.ClientSession(headers=HEADERS, connector=connector) as session:
+        latencies = await asyncio.gather(*(check_stream(session, sem, c.url) for c in channels))
+
+    working: list[Channel] = []
+    for channel, latency in zip(channels, latencies):
+        if latency is not None:
+            channel.latency = latency
+            working.append(channel)
+    return working
+
+
+# --------------------------------------------------------------------------- #
+# Output
+# --------------------------------------------------------------------------- #
+
+def _attr(value: str) -> str:
+    return value.replace('"', "'").replace("\n", " ").strip()
+
+
+def build_header(channel_count: int, raw: int) -> list[str]:
+    now_utc = datetime.now(timezone.utc)
+    now_local = now_utc.astimezone(LOCAL_TZ)
+    return [
         "#EXTM3U",
         "# ═══════════════════════════════════════",
         "#       ★ MRBOTRX AYNA PLAYLIST ★",
         "# ═══════════════════════════════════════",
-        f"# 📺 Playlist : {PLAYLIST_ID}",
+        f"# 📺 Playlist : {PLAYLIST_NAME}",
         f"# 👤 Author   : {AUTHOR}",
         f"# 📡 Telegram : {TELEGRAM}",
-        f"# 🔢 Channels : {count} (raw: {raw_count})",
-        f"# 🕒 Updated  : {now_utc}  |  {bd}",
-        "# ═══════════════════════════════════════",
-        "",
-    ]) + "\n"
+        f"# 🔢 Channels : {channel_count} (raw: {raw})",
+        f"# 🕒 Updated  : {now_utc:%Y-%m-%d %H:%M} UTC  |  {now_local:%Y-%m-%d %H:%M} BST",
+        "# ════════════════════════════════════════",
+    ]
 
-def write_playlist(channels, raw_count=0):
-    out_dir = os.path.dirname(OUTPUT) or "."
-    os.makedirs(out_dir, exist_ok=True)
 
-    channels.sort(key=lambda c: (c.get("speed_ms", 999999),
-                                 c.get("group", ""), c["name"]))
+def write_playlist(channels: list[Channel], raw: int) -> None:
+    lines = build_header(len(channels), raw)
+    entries = [Channel(name=PINNED_NAME, url=PINNED_URL, group=PINNED_GROUP)] + channels
 
-    with open(OUTPUT, "w", encoding="utf-8") as f:
-        f.write(build_header(len(channels), raw_count))
-        f.write(PINNED_ENTRY)
-        f.write("\n")
-        for i, ch in enumerate(channels, start=2):
-            num = f"{i:02d}"
-            safe_name = ch["name"].replace(",", " ").replace('"', "").strip()
-            display = f"{num} {safe_name}"
-            f.write(
-                f'#EXTINF:-1 tvg-id="{num}" tvg-name="{display}" '
-                f'tvg-logo="{ch["logo"]}" group-title="{ch.get("group",DEFAULT_GROUP)}",{display}\n'
-                f'{ch["url"]}\n'
-            )
-    print(f"[✓] Saved {len(channels)} channels → {OUTPUT}")
+    for index, channel in enumerate(entries, start=1):
+        cid = f"{index:02d}"
+        name = _attr(channel.name)
+        lines.append(
+            f'#EXTINF:-1 tvg-id="{cid}" tvg-name="{name}" '
+            f'tvg-logo="{_attr(channel.logo)}" group-title="{_attr(channel.group)}",{name}'
+        )
+        lines.append(channel.url)
 
-    from collections import Counter
-    for g, cnt in Counter(c["group"] for c in channels).most_common():
-        print(f"    • {g}: {cnt}")
+    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = OUTPUT_PATH.with_name(OUTPUT_PATH.name + ".tmp")
+    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    tmp.replace(OUTPUT_PATH)  # atomic swap
 
-# ================= MAIN =================
-def main():
-    print(f"[i] API_BASE = {API_BASE}")
-    print(f"[i] SLUG     = {SLUG}")
-    print(f"[i] MAX_PAGES= {MAX_PAGES}")
 
-    all_channels = {}
-    visited = set()
-    next_url = f"{API_BASE}/pages/{SLUG}/blocks"
-    page_no = 0
-    dup_skipped = 0
+# --------------------------------------------------------------------------- #
+# Entry point
+# --------------------------------------------------------------------------- #
 
-    while next_url and page_no < MAX_PAGES:
-        page_no += 1
-        if next_url in visited:
-            print("[!] loop detected → stop")
-            break
-        visited.add(next_url)
+def main() -> int:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        stream=sys.stdout,
+    )
 
-        print(f"\n[i] ===== PAGE {page_no} =====")
-        data = fetch_page(next_url)
-        if not data:
-            print(f"[!] page {page_no} failed, stop")
-            break
+    pages: list[dict] = []
+    raw = 0
+    working: list[Channel] = []
+    status = 0
 
-        items = parse_api_response(data)
-        for ch in items:
-            if ch["url"] in all_channels:
-                dup_skipped += 1
-                continue
-            all_channels[ch["url"]] = ch
-        print(f"[i] page {page_no} → unique={len(all_channels)} | dup={dup_skipped}")
+    try:
+        pages = collect_pages()
+        mapped, scanned, raw = extract_candidates(pages)
+        candidates = dedupe(mapped + scanned)
+        log.info(
+            "candidates=%d (mapped=%d, deep-scan extras=%d) — validating",
+            len(candidates), len(mapped), len(scanned),
+        )
 
-        nxt = get_next_url(data)
-        if not nxt:
-            print("[i] no next → done")
-            break
-        next_url = nxt
+        working = dedupe(asyncio.run(validate(candidates)))
+        working.sort(key=lambda c: c.latency)  # fastest first
 
-    print(f"\n[i] ========== SUMMARY ==========")
-    print(f"[i] Pages          : {page_no}")
-    print(f"[i] Unique raw     : {len(all_channels)}")
-    print(f"[i] Duplicates     : {dup_skipped}")
+        if working:
+            write_playlist(working, raw)
+            log.info("wrote %s", OUTPUT_PATH)
+        else:
+            log.error("no working streams found; existing playlist left untouched")
+            status = 1
+    except Exception:
+        log.exception("generation failed; existing playlist left untouched")
+        status = 1
 
-    if not all_channels:
-        write_playlist([], 0)
-        return
+    log.info("SUMMARY pages=%d raw=%d working=%d", len(pages), raw, len(working))
+    return status
 
-    valid = asyncio.run(validate_all(list(all_channels.values())))
-    print(f"[i] Working        : {len(valid)} / {len(all_channels)}")
-    print(f"[i] ==============================")
-    write_playlist(valid, len(all_channels))
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
