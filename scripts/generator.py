@@ -1,13 +1,13 @@
 """
-Ayna OTT V2 - FINAL CLEAN
-===========================
-✅ Name   : item.title → item.slug (prettify)  [NOT block.title="Channels", NOT category]
-✅ Logo   : images.poster_url + prepend https://web.aynaott.com
-✅ Group  : taxonomies.category[].slug/.title → fallback "Live TV"  (no auto group)
-✅ Stream : stream.url + urls[] + deep-scan (ALL m3u8)
-✅ Pages  : next_url / next_cursor follow (loop-safe, all pages)
-✅ ID     : 01 pinned, 02+ channels
-✅ Only working m3u8, speed sort, dedupe by URL
+Ayna OTT V2 - FINAL FIXED (Exact Field Mapping)
+=================================================
+Name     : item.slug → prettify ("channel-i" → "Channel I")
+Logo     : images.thumbnail_url + prepend https://web.aynaott.com
+Stream   : stream.url (urls null ignore) + deep-scan fallback
+Category : item.type → prettify ("live-tvs" → "Live TVs")
+ID       : auto (01 pinned, 02+ channels)
+Pages    : next_url / next_cursor follow (all pages, loop-safe)
+Only working m3u8, speed sort, dedupe by URL
 """
 
 import os
@@ -79,6 +79,7 @@ def http_get(url):
 
 # ================= HELPERS =================
 def prettify_slug(slug):
+    """'channel-i' → 'Channel I' | 'live-tvs' → 'Live TVs'"""
     if not slug or not isinstance(slug, str):
         return ""
     parts = [w for w in re.split(r"[-_]+", slug.strip()) if w]
@@ -107,6 +108,7 @@ def find_m3u8_deep(obj, depth=0, max_depth=15, seen=None):
 
 # ================= ITEM FINDER =================
 def find_items(data, depth=0):
+    """শুধু blocks[].items[] — block.title="Channels" ignore"""
     if depth > 8:
         return []
     if isinstance(data, list):
@@ -144,24 +146,33 @@ def find_items(data, depth=0):
                 return r
     return []
 
-# ================= NAME =================
+# ================= NAME (from slug) =================
 def extract_name(it):
+    """
+    Priority 1: slug → prettify  ("channel-i" → "Channel I")
+    Priority 2: title  (fallback যদি slug খালি থাকে)
+    NEVER from block.title="Channels" or category
+    """
+    # 1) slug (primary — আপনার নির্দেশনা)
+    v = it.get("slug")
+    if isinstance(v, str) and v.strip():
+        p = prettify_slug(v.strip())
+        if p:
+            return p
+
+    # 2) title (fallback)
     v = it.get("title")
     if isinstance(v, str) and v.strip():
         return v.strip()
-    v = it.get("slug")
-    if isinstance(v, str) and v.strip():
-        p = prettify_slug(v)
-        if p:
-            return p
-    for k in ("name", "channel_name", "display_name", "tv_name",
-              "label", "title_en", "title_bn"):
+
+    # 3) other name keys
+    for k in ("name", "channel_name", "display_name", "tv_name", "label"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
             return v.strip()
     return ""
 
-# ================= LOGO =================
+# ================= LOGO (thumbnail_url) =================
 def fix_logo_url(url):
     if not url or not isinstance(url, str):
         return ""
@@ -175,12 +186,22 @@ def fix_logo_url(url):
     return IMG_BASE.rstrip("/") + "/" + url.lstrip("/")
 
 def extract_logo(it):
+    """
+    Primary: images.thumbnail_url
+    Fallback: images.poster_url → other image keys
+    """
     images = it.get("images")
     if isinstance(images, dict):
-        poster = images.get("poster_url")
-        if isinstance(poster, str) and poster.strip():
-            return fix_logo_url(poster)
-        for k in ("thumbnail_url", "poster_wide_url", "thumbnail_wide_url",
+        # 1) thumbnail_url (আপনার নির্দেশনা)
+        v = images.get("thumbnail_url")
+        if isinstance(v, str) and v.strip():
+            return fix_logo_url(v)
+        # 2) poster_url
+        v = images.get("poster_url")
+        if isinstance(v, str) and v.strip():
+            return fix_logo_url(v)
+        # 3) other image keys
+        for k in ("poster_wide_url", "thumbnail_wide_url",
                   "logo", "logo_url", "icon", "icon_url", "image", "url"):
             v = images.get(k)
             if isinstance(v, str) and v.strip():
@@ -188,19 +209,32 @@ def extract_logo(it):
     if isinstance(images, list) and images:
         for im in images:
             if isinstance(im, dict):
-                for k in ("poster_url", "url", "src", "thumbnail_url"):
+                for k in ("thumbnail_url", "poster_url", "url", "src"):
                     v = im.get(k)
                     if isinstance(v, str) and v.strip():
                         return fix_logo_url(v)
-    for k in ("poster_url", "logo", "logo_url", "icon", "icon_url",
-              "image", "image_url", "thumbnail", "thumbnail_url", "cover_url"):
+    for k in ("thumbnail_url", "poster_url", "logo", "logo_url", "icon",
+              "image", "image_url", "thumbnail", "cover_url"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
             return fix_logo_url(v)
     return ""
 
-# ================= GROUP =================
+# ================= GROUP (from type) =================
 def extract_group(it):
+    """
+    Primary: item.type → prettify ("live-tvs" → "Live TVs")
+    Fallback: taxonomies.category[].slug/title
+    Final fallback: "Live TV"
+    """
+    # 1) type field (আপনার নির্দেশনা)
+    v = it.get("type")
+    if isinstance(v, str) and v.strip():
+        p = prettify_slug(v.strip())
+        if p:
+            return p
+
+    # 2) taxonomies.category
     tax = it.get("taxonomies")
     if isinstance(tax, dict):
         cats = tax.get("category") or tax.get("categories") or []
@@ -220,21 +254,31 @@ def extract_group(it):
                         p = prettify_slug(c.strip())
                         if p:
                             return p
+
+    # 3) genre/category fields
     for k in ("genre", "category", "categories"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
             p = prettify_slug(v.strip())
             if p:
                 return p
+
     return DEFAULT_GROUP
 
-# ================= STREAMS =================
+# ================= STREAMS (stream.url) =================
 def extract_streams(it):
+    """
+    stream.url primary. stream.urls null → ignore.
+    Deep-scan fallback.
+    """
     urls = []
     st = it.get("stream")
     if isinstance(st, dict):
-        if isinstance(st.get("url"), str) and ".m3u8" in st["url"].lower():
-            urls.append(st["url"])
+        # 1) stream.url (main)
+        v = st.get("url")
+        if isinstance(v, str) and ".m3u8" in v.lower() and v.startswith("http"):
+            urls.append(v)
+        # 2) stream.urls list (null হলে skip)
         if isinstance(st.get("urls"), list):
             for u in st["urls"]:
                 if isinstance(u, dict):
@@ -243,14 +287,19 @@ def extract_streams(it):
                         urls.append(uu)
                 elif isinstance(u, str) and ".m3u8" in u.lower():
                     urls.append(u)
+        # 3) alternate keys
         for k in ("hls_url", "playlist_url", "src", "link"):
             v = st.get(k)
             if isinstance(v, str) and ".m3u8" in v.lower():
                 urls.append(v)
+
+    # top-level fallback
     for k in ("url", "hls_url", "playlist_url", "stream_url", "src", "link"):
         v = it.get(k)
         if isinstance(v, str) and ".m3u8" in v.lower() and v.startswith("http"):
             urls.append(v)
+
+    # deep-scan
     urls.extend(find_m3u8_deep(it))
     return list(dict.fromkeys(urls))
 
@@ -287,6 +336,7 @@ def parse_api_response(data):
             })
             break  # one stream per item
 
+    # page fallback (item-less)
     if not out and page_urls:
         for i, u in enumerate(page_urls):
             if u in seen_urls:
@@ -302,6 +352,8 @@ def parse_api_response(data):
     print(f"[i] Parsed {len(out)} m3u8 from page")
     for x in out[:3]:
         print(f"    → {x['name']} | logo={'Y' if x['logo'] else 'N'} | {x['group']}")
+        if x['logo']:
+            print(f"       logo: {x['logo'][:90]}")
     return out
 
 # ================= FETCH =================
@@ -422,6 +474,7 @@ def write_playlist(channels, raw_count=0):
 def main():
     print(f"[i] API_BASE = {API_BASE}")
     print(f"[i] SLUG     = {SLUG}")
+    print(f"[i] MAX_PAGES= {MAX_PAGES}")
 
     all_channels = {}
     visited = set()
