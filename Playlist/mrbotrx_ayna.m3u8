@@ -5,36 +5,40 @@
 # 📺 Playlist : Mrbotrx_ayna.m3u8
 # 👤 Author   : Mrbotrx
 # 📡 Telegram : https://t.me/iptvlinksm3u8
-# 🔢 Channels : 13
-# 🕒 Updated  : 2026-12-05 20:31 UTC  |  2026-12-06 02:31 BST
+# 🔢 Channels : 15
+# 🕒 Updated  : 2026-12-05 20:36 UTC  |  2026-12-06 02:36 BST
 # ═══════════════════════════════════════
 
 #EXTINF:-1 tvg-id="01" tvg-name="01 IPTV LINKS" tvg-logo="https://raw.githubusercontent.com/Mrbotrx/Mrbotrx/refs/heads/main/IPTV_LINKS_LOGO.jpg" group-title="IPTV",01 IPTV LINKS
 https://github.com/Mrbotrx/Mrbotrx/raw/refs/heads/main/IPTV_LINKS_VIDEO.mp4
 
-#EXTINF:-1 tvg-id="02" tvg-name="02 Arabic" tvg-logo="" group-title="General",02 Arabic
+#EXTINF:-1 tvg-id="02" tvg-name="02 English" tvg-logo="" group-title="Live TV",02 English
+https://mediaserver.abnvideos.com/streams/abnurdu.m3u8
+#EXTINF:-1 tvg-id="03" tvg-name="03 Arabic" tvg-logo="" group-title="Live TV",03 Arabic
 https://a-cdn.klowdtv.com/live1/oan_720p/playlist.m3u8
-#EXTINF:-1 tvg-id="03" tvg-name="03 Documentary" tvg-logo="" group-title="General",03 Documentary
-https://livecdn.live247stream.com/discoverpakistan/web/playlist.m3u8
-#EXTINF:-1 tvg-id="04" tvg-name="04 English" tvg-logo="" group-title="General",04 English
-https://tvsen1.aynaott.com/shn6jGTk/index.m3u8
-#EXTINF:-1 tvg-id="05" tvg-name="05 Indian Bangla" tvg-logo="" group-title="General",05 Indian Bangla
-https://dyjmyiv3bp2ez.cloudfront.net/pub-iotv9banaen8yq/liveabr/playlist.m3u8
-#EXTINF:-1 tvg-id="06" tvg-name="06 Weather" tvg-logo="" group-title="General",06 Weather
+#EXTINF:-1 tvg-id="04" tvg-name="04 Weather" tvg-logo="" group-title="Live TV",04 Weather
 https://cdn-ue1-prod.tsv2.amagi.tv/linear/amg00684-accuweather-accuweather-plex/playlist.m3u8
-#EXTINF:-1 tvg-id="07" tvg-name="07 Türkiye" tvg-logo="" group-title="General",07 Türkiye
+#EXTINF:-1 tvg-id="05" tvg-name="05 Top Live Tvs" tvg-logo="" group-title="Live TV",05 Top Live Tvs
+https://aenetworks-worldwartv-rakuten.amagi.tv/playlist.m3u8
+#EXTINF:-1 tvg-id="06" tvg-name="06 Türkiye" tvg-logo="" group-title="Live TV",06 Türkiye
 https://edge.socialsmart.tv/naturaltv/bant1/playlist.m3u8
-#EXTINF:-1 tvg-id="08" tvg-name="08 Music" tvg-logo="" group-title="Music",08 Music
-https://tvsen6.aynaott.com/sMqhLN6n/index.m3u8
-#EXTINF:-1 tvg-id="09" tvg-name="09 Channels" tvg-logo="" group-title="General",09 Channels
-https://tvsen6.aynaott.com/cdgr3tw6WoG7JyRnLbi0/index.m3u8
-#EXTINF:-1 tvg-id="10" tvg-name="10 Bangla" tvg-logo="" group-title="General",10 Bangla
-https://tvsen6.aynaott.com/maasrangatv/index.m3u8
-#EXTINF:-1 tvg-id="11" tvg-name="11 Movie" tvg-logo="" group-title="Movies",11 Movie
-https://tvsen6.aynaott.com/55xNrLdf/index.m3u8
-#EXTINF:-1 tvg-id="12" tvg-name="12 Top Live Tvs" tvg-logo="" group-title="General",12 Top Live Tvs
-https://tvsen7.aynaott.com/rEBp38Ax/index.m3u8
-#EXTINF:-1 tvg-id="13" tvg-name="13 Football" tvg-logo="" group-title="Sports",13 Football
-https://tvsen7.aynaott.com/shagor-backup/index.m3u8
-#EXTINF:-1 tvg-id="14" tvg-name="14 Sports" tvg-logo="" group-title="Sports",14 Sports
-https://tvsen7.aynaott.com/tsn1/index.m3u8
+#EXTINF:-1 tvg-id="07" tvg-name="07 Featured Live Tvs" tvg-logo="" group-title="Live TV",07 Featured Live Tvs
+https://dyjmyiv3bp2ez.cloudfront.net/pub-iotv9banaen8yq/liveabr/playlist.m3u8
+#EXTINF:-1 tvg-id="08" tvg-name="08 Sports" tvg-logo="" group-title="Live TV",08 Sports
+https://tvsen7.aynaott.com/Sports1/index.m3u8
+#EXTINF:-1 tvg-id="09" tvg-name="09 News" tvg-logo="" group-title="Live TV",09 News
+https://tvsen7.aynaott.com/vtvusa/index.m3u8
+#EXTINF:-1 tvg-id="10" tvg-name="10 Latest Live Tvs" tvg-logo="" group-title="Live TV",10 Latest Live Tvs
+https://tvsen6.aynaott.com/amc/index.m3u8
+#EXTINF:-1 tvg-id="11" tvg-name="11 Channels" tvg-logo="" group-title="Live TV",11 Channels
+https://tvsen6.aynaott.com/fbgZV3X17hwWcyfZ4pdb/index.m3u8
+#EXTINF:-1 tvg-id="12" tvg-name="12 Bangla" tvg-logo="" group-title="Live TV",12 Bangla
+https://tvsen6.aynaott.com/ryFkXfd1a4CQ7mMdc820/index.m3u8
+#EXTINF:-1 tvg-id="13" tvg-name="13 Hindi" tvg-logo="" group-title="Live TV",13 Hindi
+https://tvsen3.aynaott.com/m94BZDYb/index.m3u8
+#EXTINF:-1 tvg-id="14" tvg-name="14 Religious" tvg-logo="" group-title="Live TV",14 Religious
+https://tvsen3.aynaott.com/TJcnZW3U/index.m3u8
+#EXTINF:-1 tvg-id="15" tvg-name="15 Popular Live Tvs" tvg-logo="" group-title="Live TV",15 Popular Live Tvs
+https://tvsen3.aynaott.com/VamXuQH8/index.m3u8
+#EXTINF:-1 tvg-id="16" tvg-name="16 Football" tvg-logo="" group-title="Live TV",16 Football
+https://tvsen5.aynaott.com/kP9vX2mZ7qL5wN3t/index.m3u8
