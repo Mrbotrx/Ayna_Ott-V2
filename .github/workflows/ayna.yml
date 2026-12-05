@@ -2,7 +2,7 @@ name: Ayna OTT Playlist Updater
 
 on:
   schedule:
-    - cron: "0 */2 * * *"
+    - cron: "0 */7 * * *"
   workflow_dispatch:
   push:
     branches: [ main ]
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repo
