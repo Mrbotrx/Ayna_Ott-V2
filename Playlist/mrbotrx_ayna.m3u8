@@ -5,32 +5,38 @@
 # 📺 Playlist : Mrbotrx_ayna.m3u8
 # 👤 Author   : Mrbotrx
 # 📡 Telegram : https://t.me/iptvlinksm3u8
-# 🔢 Channels : 11
-# 🕒 Updated  : 2026-12-05 20:43 UTC  |  2026-12-06 02:43 BST
+# 🔢 Channels : 14 (raw: 19)
+# 🕒 Updated  : 2026-12-05 20:53 UTC  |  2026-12-06 02:53 BST
 # ═══════════════════════════════════════
 
 #EXTINF:-1 tvg-id="01" tvg-name="01 IPTV LINKS" tvg-logo="https://raw.githubusercontent.com/Mrbotrx/Mrbotrx/refs/heads/main/IPTV_LINKS_LOGO.jpg" group-title="IPTV",01 IPTV LINKS
 https://github.com/Mrbotrx/Mrbotrx/raw/refs/heads/main/IPTV_LINKS_VIDEO.mp4
 
-#EXTINF:-1 tvg-id="02" tvg-name="02 Arabic" tvg-logo="" group-title="Live TV",02 Arabic
+#EXTINF:-1 tvg-id="02" tvg-name="02 English" tvg-logo="" group-title="Live TV",02 English
+https://autentic-adventure-earth-1-eu.rakuten.wurl.tv/playlist.m3u8
+#EXTINF:-1 tvg-id="03" tvg-name="03 Arabic" tvg-logo="" group-title="Live TV",03 Arabic
 https://a-cdn.klowdtv.com/live1/oan_720p/playlist.m3u8
-#EXTINF:-1 tvg-id="03" tvg-name="03 Indian Bangla" tvg-logo="" group-title="Live TV",03 Indian Bangla
-https://d3qs3d2rkhfqrt.cloudfront.net/out/v1/7ff57cc9046b4c188b51a0d506f36e7f/index_3.m3u8
-#EXTINF:-1 tvg-id="04" tvg-name="04 Weather" tvg-logo="" group-title="Live TV",04 Weather
-https://livecdn.live247stream.com/discoverpakistan/web/playlist.m3u8
-#EXTINF:-1 tvg-id="05" tvg-name="05 English" tvg-logo="" group-title="Live TV",05 English
-https://tvsen1.aynaott.com/shn6jGTk/index.m3u8
-#EXTINF:-1 tvg-id="06" tvg-name="06 Football" tvg-logo="" group-title="Live TV",06 Football
-https://streams2.sofast.tv/sofastplayout/WiseM3U8_1/master.m3u8
-#EXTINF:-1 tvg-id="07" tvg-name="07 Türkiye" tvg-logo="" group-title="Live TV",07 Türkiye
+#EXTINF:-1 tvg-id="04" tvg-name="04 Kids" tvg-logo="" group-title="Live TV",04 Kids
+https://s.emisoras.tv:8081/diostevekids/index.m3u8
+#EXTINF:-1 tvg-id="05" tvg-name="05 Popular Live Tvs" tvg-logo="" group-title="Live TV",05 Popular Live Tvs
+https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8
+#EXTINF:-1 tvg-id="06" tvg-name="06 News" tvg-logo="" group-title="Live TV",06 News
+https://cdn-ue1-prod.tsv2.amagi.tv/linear/amg00684-accuweather-accuweather-plex/playlist.m3u8
+#EXTINF:-1 tvg-id="07" tvg-name="07 Football" tvg-logo="" group-title="Live TV",07 Football
+https://tvsen5.aynaott.com/kP9vX2mZ7qL5wN3t/index.m3u8
+#EXTINF:-1 tvg-id="08" tvg-name="08 Türkiye" tvg-logo="" group-title="Live TV",08 Türkiye
 https://edge.socialsmart.tv/naturaltv/bant1/playlist.m3u8
-#EXTINF:-1 tvg-id="08" tvg-name="08 Sports" tvg-logo="" group-title="Live TV",08 Sports
-https://tvsen7.aynaott.com/tsn3/index.m3u8
-#EXTINF:-1 tvg-id="09" tvg-name="09 Movie" tvg-logo="" group-title="Live TV",09 Movie
-https://vods2.aynaott.com/hindimovies/index.m3u8
-#EXTINF:-1 tvg-id="10" tvg-name="10 Channels" tvg-logo="" group-title="Live TV",10 Channels
-https://tvsen6.aynaott.com/da6WMXAk/index.m3u8
-#EXTINF:-1 tvg-id="11" tvg-name="11 Popular Live Tvs" tvg-logo="" group-title="Live TV",11 Popular Live Tvs
+#EXTINF:-1 tvg-id="09" tvg-name="09 Channels" tvg-logo="" group-title="Live TV",09 Channels
 https://tvsen5.aynaott.com/P3y2URgG7LDe/index.m3u8
-#EXTINF:-1 tvg-id="12" tvg-name="12 News" tvg-logo="" group-title="Live TV",12 News
+#EXTINF:-1 tvg-id="10" tvg-name="10 Sports" tvg-logo="" group-title="Live TV",10 Sports
+https://tvsen7.aynaott.com/Sports1/index.m3u8
+#EXTINF:-1 tvg-id="11" tvg-name="11 Documentary" tvg-logo="" group-title="Live TV",11 Documentary
+https://tvsen3.aynaott.com/sFwCR6Fu/index.m3u8
+#EXTINF:-1 tvg-id="12" tvg-name="12 Hindi" tvg-logo="" group-title="Live TV",12 Hindi
 https://tvsen3.aynaott.com/P2hjvFHV/index.m3u8
+#EXTINF:-1 tvg-id="13" tvg-name="13 Featured Live Tvs" tvg-logo="" group-title="Live TV",13 Featured Live Tvs
+https://tvsen3.aynaott.com/EuEy5mBW/index.m3u8
+#EXTINF:-1 tvg-id="14" tvg-name="14 Movie" tvg-logo="" group-title="Live TV",14 Movie
+https://vods2.aynaott.com/hindimovies/index.m3u8
+#EXTINF:-1 tvg-id="15" tvg-name="15 Indian Bangla" tvg-logo="" group-title="Live TV",15 Indian Bangla
+https://server.thelegitpro.in/rongeentv/rongeentv/tracks-v1a1/mono.m3u8
