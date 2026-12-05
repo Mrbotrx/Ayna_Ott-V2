@@ -1,11 +1,13 @@
 """
-Ayna OTT V2 - Live TV M3U8 Playlist Generator (DEEP SCAN)
-==========================================================
-✅ API-র ভেতরে যেখানেই .m3u8 আছে — সব বের করে
-✅ blocks / data / items / nested arrays — সব জায়গায় scan
-✅ stream.url, hls_url, playlist_url, urls[], top-level url
-✅ Only working .m3u8 (HEAD then GET fallback)
-✅ Auto group + speed sort (fast first)
+Ayna OTT V2 - FINAL ALL-IN-ONE
+================================
+✅ Name  : title / name / slug / channel_name / display_name / translations[]
+✅ Logo  : images.* → top-level keys → regex fallback (jpg/png/webp/gif)
+✅ Stream: deep-scan .m3u8 anywhere in item (12-level recursion)
+✅ Sequential ID : 01, 02, 03, ... (pinned = 01, channels start from 02)
+✅ Dedupe by URL (same stream never repeats)
+✅ Speed sort (fastest first) + Auto group
+✅ Fallback: items না পেলেও page-level m3u8 collect করে
 """
 
 import os
@@ -45,9 +47,9 @@ HEADERS = {
 }
 
 PINNED_ENTRY = (
-    '#EXTINF:-1 tvg-id="" tvg-name="1 IPTV LINKS" '
+    '#EXTINF:-1 tvg-id="01" tvg-name="01 IPTV LINKS" '
     'tvg-logo="https://raw.githubusercontent.com/Mrbotrx/Mrbotrx/refs/heads/main/IPTV_LINKS_LOGO.jpg" '
-    'group-title="IPTV",IPTV LINKS\n'
+    'group-title="IPTV",01 IPTV LINKS\n'
     'https://github.com/Mrbotrx/Mrbotrx/raw/refs/heads/main/IPTV_LINKS_VIDEO.mp4\n'
 )
 
@@ -107,55 +109,38 @@ GROUP_RULES = [
 ]
 
 def detect_group(name):
-    n = name.lower()
+    n = (name or "").lower()
     for group, keys in GROUP_RULES:
         for k in keys:
             if k in n:
                 return group
     return "General"
 
-# ================= DEEP M3U8 SCANNER =================
-M3U8_RE = re.compile(r'https?://[^\s"\'<>]+?\.m3u8[^\s"\'<>]*', re.IGNORECASE)
+# ================= REGEX =================
+M3U8_RE = re.compile(r'https?://[^\s"\'<>\\]+?\.m3u8[^\s"\'<>\\]*', re.IGNORECASE)
+IMG_RE  = re.compile(r'https?://[^\s"\'<>\\]+?\.(?:jpg|jpeg|png|webp|gif|svg)[^\s"\'<>\\]*', re.IGNORECASE)
 
-def find_all_m3u8(obj, depth=0, max_depth=12, _seen=None):
-    """
-    Recursively walk ANY JSON structure (dict/list/str)
-    and collect every .m3u8 URL found.
-    """
-    if _seen is None:
-        _seen = set()
-
+def find_m3u8_deep(obj, depth=0, max_depth=12, seen=None):
+    if seen is None:
+        seen = set()
     if depth > max_depth:
-        return _seen
-
+        return seen
     if isinstance(obj, str):
         for m in M3U8_RE.findall(obj):
-            _seen.add(m)
-        # also catch bare paths ending .m3u8 without full match
-        if ".m3u8" in obj.lower() and obj.startswith("http") and obj not in _seen:
-            if M3U8_RE.search(obj):
-                pass  # already captured
-        return _seen
-
+            seen.add(m)
+        return seen
     if isinstance(obj, list):
         for x in obj:
-            find_all_m3u8(x, depth + 1, max_depth, _seen)
-        return _seen
-
+            find_m3u8_deep(x, depth + 1, max_depth, seen)
+        return seen
     if isinstance(obj, dict):
         for v in obj.values():
-            find_all_m3u8(v, depth + 1, max_depth, _seen)
-        return _seen
+            find_m3u8_deep(v, depth + 1, max_depth, seen)
+        return seen
+    return seen
 
-    return _seen
-
-def collect_m3u8_from_object(obj):
-    """Return list of unique .m3u8 URLs from a dict/list."""
-    return list(find_all_m3u8(obj))
-
-# ================= FIND ITEM LISTS =================
+# ================= ITEM LIST FINDER =================
 def find_items(data, depth=0):
-    """Find list-of-dicts that likely contain channel metadata."""
     if depth > 8:
         return []
     if isinstance(data, list):
@@ -170,7 +155,8 @@ def find_items(data, depth=0):
                     continue
                 for key in ("items", "data", "results", "contents",
                             "channels", "list", "records", "rows",
-                            "videos", "live_tvs", "live-tvs", "related"):
+                            "videos", "live_tvs", "live-tvs", "related",
+                            "entries", "media"):
                     v = b.get(key)
                     if isinstance(v, list):
                         collected.extend(x for x in v if isinstance(x, dict))
@@ -180,7 +166,7 @@ def find_items(data, depth=0):
                 return collected
         for k in ("data", "items", "results", "related", "streams",
                   "contents", "channels", "list", "records", "rows",
-                  "videos", "live_tvs", "live-tvs"):
+                  "videos", "live_tvs", "live-tvs", "entries", "media"):
             v = data.get(k)
             if isinstance(v, list):
                 dicts = [x for x in v if isinstance(x, dict)]
@@ -196,60 +182,122 @@ def find_items(data, depth=0):
                 return r
     return []
 
-# ================= PARSE =================
-def fix_logo(url):
-    if not url:
-        return ""
-    if url.startswith("http"):
-        return url
-    return IMG_BASE + url
+# ================= FIELD EXTRACTORS =================
+NAME_KEYS = ["title", "name", "slug", "channel_name", "display_name",
+             "tv_name", "label", "channel", "title_en", "title_bn",
+             "original_title"]
 
-def get_name_from_item(it):
-    for k in ("title", "name", "slug", "channel_name", "display_name"):
+LOGO_KEYS_TOP = ["logo", "logo_url", "icon", "icon_url", "poster",
+                 "poster_url", "image", "image_url", "thumbnail",
+                 "thumbnail_url", "cover", "cover_url", "avatar",
+                 "channel_logo"]
+
+LOGO_KEYS_IMG = ["poster_url", "thumbnail_url", "poster_wide_url",
+                 "thumbnail_wide_url", "logo", "logo_url", "icon",
+                 "icon_url", "image", "image_url", "src", "url", "path"]
+
+def fix_url(u):
+    if not u or not isinstance(u, str):
+        return ""
+    u = u.strip()
+    if u.startswith("http"):
+        return u
+    if u.startswith("//"):
+        return "https:" + u
+    return IMG_BASE.rstrip("/") + "/" + u.lstrip("/")
+
+def extract_name(it):
+    for k in NAME_KEYS:
         v = it.get(k)
         if isinstance(v, str) and v.strip():
             return v.strip()
+        if isinstance(v, dict):
+            for kk in ("en", "bn", "title", "name", "default"):
+                vv = v.get(kk)
+                if isinstance(vv, str) and vv.strip():
+                    return vv.strip()
+    tr = it.get("translations")
+    if isinstance(tr, list):
+        for t in tr:
+            if isinstance(t, dict):
+                vv = t.get("title") or t.get("name")
+                if isinstance(vv, str) and vv.strip():
+                    return vv.strip()
     return ""
 
-def get_logo_from_item(it):
+def extract_logo(it):
+    # 1) images object
     images = it.get("images") or {}
-    logo = ""
     if isinstance(images, dict):
-        logo = (images.get("poster_url") or images.get("thumbnail_url")
-                or images.get("poster_wide_url")
-                or images.get("thumbnail_wide_url")
-                or images.get("logo") or images.get("logo_url") or "")
-    if not logo:
-        for k in ("logo", "logo_url", "poster", "image", "thumbnail"):
-            v = it.get(k)
-            if isinstance(v, str) and v.startswith("http"):
-                logo = v
-                break
-    return fix_logo(logo)
+        for k in LOGO_KEYS_IMG:
+            v = images.get(k)
+            if isinstance(v, str) and v.strip():
+                return fix_url(v)
+    if isinstance(images, list) and images:
+        for im in images:
+            if isinstance(im, dict):
+                for k in ("url", "src", "poster_url", "thumbnail_url", "path"):
+                    v = im.get(k)
+                    if isinstance(v, str) and v.strip():
+                        return fix_url(v)
 
-def get_group_from_item(it, name):
+    # 2) top-level keys
+    for k in LOGO_KEYS_TOP:
+        v = it.get(k)
+        if isinstance(v, str) and v.strip():
+            return fix_url(v)
+        if isinstance(v, dict):
+            for kk in ("url", "src", "poster_url", "thumbnail_url", "path"):
+                vv = v.get(kk)
+                if isinstance(vv, str) and vv.strip():
+                    return fix_url(vv)
+
+    # 3) regex fallback
+    def scan(obj, d=0):
+        if d > 5:
+            return ""
+        if isinstance(obj, str):
+            m = IMG_RE.search(obj)
+            return m.group(0) if m else ""
+        if isinstance(obj, list):
+            for x in obj:
+                r = scan(x, d + 1)
+                if r:
+                    return r
+        if isinstance(obj, dict):
+            for v in obj.values():
+                r = scan(v, d + 1)
+                if r:
+                    return r
+        return ""
+    return fix_url(scan(it))
+
+def extract_group(it, name):
     tax = it.get("taxonomies") or {}
     if isinstance(tax, dict):
-        cats = tax.get("category") or []
-        if isinstance(cats, list):
-            for c in cats:
-                if isinstance(c, dict):
-                    t = (c.get("title") or "").strip()
-                    if t and t.lower() not in ("channels", "channel-channels"):
-                        return t
+        for key in ("category", "categories", "genres", "genre"):
+            cats = tax.get(key) or []
+            if isinstance(cats, list):
+                for c in cats:
+                    if isinstance(c, dict):
+                        t = (c.get("title") or c.get("name") or "").strip()
+                        if t and t.lower() not in ("channels", "channel-channels"):
+                            return t
+                    elif isinstance(c, str) and c.strip():
+                        if c.lower() not in ("channels", "channel-channels"):
+                            return c.strip()
+    for k in ("genre", "category", "categories"):
+        v = it.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
     return detect_group(name)
 
+# ================= PARSE =================
 def parse_api_response(data):
-    """
-    প্রতি item থেকে:
-      1) known stream keys চেক
-      2) পুরো item-এ deep scan করে সব .m3u8 বের করে
-    """
     items = find_items(data)
     print(f"[i] find_items → {len(items)} items")
 
-    # fallback: page-level deep scan (item খুঁজে না পেলে)
-    page_urls = collect_m3u8_from_object(data)
+    page_urls = list(find_m3u8_deep(data))
     if page_urls:
         print(f"[i] page-level deep scan → {len(page_urls)} m3u8")
 
@@ -260,11 +308,18 @@ def parse_api_response(data):
         if not isinstance(it, dict):
             continue
 
-        name = get_name_from_item(it)
-        logo = get_logo_from_item(it)
-        group = get_group_from_item(it, name or f"channel-{idx}")
+        name = extract_name(it)
+        logo = extract_logo(it)
 
-        # 1) known stream keys
+        if not name:
+            has_stream = bool(find_m3u8_deep(it))
+            if not has_stream:
+                continue
+            name = f"Channel {idx+1}"
+
+        group = extract_group(it, name)
+
+        # stream candidates
         candidates = []
         st = it.get("stream") or {}
         if isinstance(st, dict):
@@ -281,45 +336,42 @@ def parse_api_response(data):
                     elif isinstance(u, str):
                         candidates.append(u)
 
-        for k in ("url", "hls_url", "playlist_url", "stream_url", "src"):
+        for k in ("url", "hls_url", "playlist_url", "stream_url", "src", "link"):
             v = it.get(k)
             if isinstance(v, str) and v:
                 candidates.append(v)
 
-        # 2) deep scan: whole item
-        candidates.extend(collect_m3u8_from_object(it))
+        candidates.extend(find_m3u8_deep(it))
 
-        # filter + dedupe
         for cand in candidates:
-            if not isinstance(cand, str):
-                continue
-            if ".m3u8" not in cand.lower():
+            if not isinstance(cand, str) or ".m3u8" not in cand.lower():
                 continue
             if not cand.startswith("http"):
                 continue
             if cand in seen_urls:
                 continue
             seen_urls.add(cand)
-
-            ch_name = name or f"Channel {idx+1}"
             out.append({
-                "name": ch_name,
-                "logo": logo,
-                "url": cand,
+                "name":  name,
+                "logo":  logo,
+                "url":   cand,
                 "group": group,
             })
+            break  # one URL per item (share name/logo)
 
-    # fallback: if no items but page has m3u8 URLs, still output them
+    # fallback: items না থাকলে page-level URL
     if not out and page_urls:
         for i, u in enumerate(page_urls):
             out.append({
-                "name": f"Live {i+1}",
-                "logo": "",
-                "url": u,
+                "name":  f"Live {i+1}",
+                "logo":  "",
+                "url":   u,
                 "group": "General",
             })
 
-    print(f"[i] Parsed {len(out)} m3u8 candidates from page")
+    print(f"[i] Parsed {len(out)} channels from page")
+    for x in out[:3]:
+        print(f"    → {x['name']} | logo={'Y' if x['logo'] else 'N'} | {x['group']}")
     return out
 
 # ================= FETCH =================
@@ -340,7 +392,7 @@ def fetch_page(page):
         print(f"[!] page={page} json parse fail: {e}")
         return None
 
-# ================= VALIDATE + SPEED =================
+# ================= VALIDATE =================
 async def check_stream(session, url):
     try:
         t0 = time.perf_counter()
@@ -378,11 +430,11 @@ async def validate_all(channels):
         out = await asyncio.gather(*(run(c) for c in channels))
     return [r for r in out if r]
 
-# ================= HEADER =================
+# ================= WRITE =================
 def build_header(count):
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     bd = (datetime.now(timezone.utc) + timedelta(hours=6)).strftime("%Y-%m-%d %H:%M BST")
-    lines = [
+    return "\n".join([
         "#EXTM3U",
         "# ═══════════════════════════════════════",
         "#       ★ MRBOTRX AYNA PLAYLIST ★",
@@ -394,25 +446,26 @@ def build_header(count):
         f"# 🕒 Updated  : {now_utc}  |  {bd}",
         "# ═══════════════════════════════════════",
         "",
-    ]
-    return "\n".join(lines) + "\n"
+    ]) + "\n"
 
-# ================= WRITE =================
 def write_playlist(channels):
     out_dir = os.path.dirname(OUTPUT) or "."
     os.makedirs(out_dir, exist_ok=True)
 
     channels.sort(key=lambda c: (c.get("speed_ms", 999999),
                                  c.get("group", ""), c["name"]))
+
     with open(OUTPUT, "w", encoding="utf-8") as f:
         f.write(build_header(len(channels)))
-        f.write(PINNED_ENTRY)
+        f.write(PINNED_ENTRY)   # ID 01 = pinned
         f.write("\n")
-        for ch in channels:
-            name = ch["name"].replace(",", " ").replace('"', "")
+        for i, ch in enumerate(channels, start=2):   # channels start from 02
+            num = f"{i:02d}"
+            safe_name = ch["name"].replace(",", " ").replace('"', "").strip()
+            display = f"{num} {safe_name}"
             f.write(
-                f'#EXTINF:-1 tvg-id="" tvg-name="{name}" '
-                f'tvg-logo="{ch["logo"]}" group-title="{ch.get("group","General")}",{name}\n'
+                f'#EXTINF:-1 tvg-id="{num}" tvg-name="{display}" '
+                f'tvg-logo="{ch["logo"]}" group-title="{ch.get("group","General")}",{display}\n'
                 f'{ch["url"]}\n'
             )
     print(f"[✓] Saved {len(channels)} channels → {OUTPUT}")
@@ -433,15 +486,14 @@ def main():
             continue
         items = parse_api_response(data)
         if not items:
-            print(f"[!] page={page} no m3u8, continuing")
+            print(f"[!] page={page} no channel, continue")
             continue
         for ch in items:
-            key = ch["url"]
-            if key not in all_channels:
-                all_channels[key] = ch
-        print(f"[i] page={page} → total unique m3u8={len(all_channels)}")
+            if ch["url"] not in all_channels:
+                all_channels[ch["url"]] = ch
+        print(f"[i] page={page} → total unique={len(all_channels)}")
 
-    print(f"[i] Total unique m3u8 (raw): {len(all_channels)}")
+    print(f"[i] Total unique (raw): {len(all_channels)}")
     if not all_channels:
         write_playlist([])
         return
