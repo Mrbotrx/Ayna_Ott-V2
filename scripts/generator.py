@@ -1,13 +1,13 @@
 """
-Ayna OTT V2 - FINAL ALL-IN-ONE
-================================
-✅ Name  : title / name / slug / channel_name / display_name / translations[]
-✅ Logo  : images.* → top-level keys → regex fallback (jpg/png/webp/gif)
-✅ Stream: deep-scan .m3u8 anywhere in item (12-level recursion)
-✅ Sequential ID : 01, 02, 03, ... (pinned = 01, channels start from 02)
-✅ Dedupe by URL (same stream never repeats)
-✅ Speed sort (fastest first) + Auto group
-✅ Fallback: items না পেলেও page-level m3u8 collect করে
+Ayna OTT V2 - FINAL FIX (Exact Field Mapping)
+===============================================
+✅ stream.url         → main m3u8 (stream.urls null ignore)
+✅ images.poster_url  → logo (prepend https://web.aynaott.com if starts with /)
+✅ title              → channel name
+✅ taxonomies.category[].slug → group (e.g. "channel-bangla")
+✅ Sequential ID : 01 (pinned), 02+ channels
+✅ Deep-scan fallback for any .m3u8 anywhere
+✅ Speed sort + Auto group + Dedupe by URL
 """
 
 import os
@@ -80,7 +80,7 @@ def http_get(url, params=None):
                 pass
     return None
 
-# ================= AUTO GROUP =================
+# ================= AUTO GROUP (fallback) =================
 GROUP_RULES = [
     ("News", ["news", "somoy", "jamuna", "channel 24", "channel24", "dbc",
               "ekattor", "atn news", "independent", "r tv", "rtv",
@@ -116,9 +116,14 @@ def detect_group(name):
                 return group
     return "General"
 
+def prettify_slug(slug):
+    """'channel-bangla' → 'Channel Bangla'"""
+    if not slug:
+        return "General"
+    return " ".join(w.capitalize() for w in re.split(r"[-_]+", slug) if w)
+
 # ================= REGEX =================
 M3U8_RE = re.compile(r'https?://[^\s"\'<>\\]+?\.m3u8[^\s"\'<>\\]*', re.IGNORECASE)
-IMG_RE  = re.compile(r'https?://[^\s"\'<>\\]+?\.(?:jpg|jpeg|png|webp|gif|svg)[^\s"\'<>\\]*', re.IGNORECASE)
 
 def find_m3u8_deep(obj, depth=0, max_depth=12, seen=None):
     if seen is None:
@@ -182,40 +187,21 @@ def find_items(data, depth=0):
                 return r
     return []
 
-# ================= FIELD EXTRACTORS =================
-NAME_KEYS = ["title", "name", "slug", "channel_name", "display_name",
-             "tv_name", "label", "channel", "title_en", "title_bn",
-             "original_title"]
-
-LOGO_KEYS_TOP = ["logo", "logo_url", "icon", "icon_url", "poster",
-                 "poster_url", "image", "image_url", "thumbnail",
-                 "thumbnail_url", "cover", "cover_url", "avatar",
-                 "channel_logo"]
-
-LOGO_KEYS_IMG = ["poster_url", "thumbnail_url", "poster_wide_url",
-                 "thumbnail_wide_url", "logo", "logo_url", "icon",
-                 "icon_url", "image", "image_url", "src", "url", "path"]
-
-def fix_url(u):
-    if not u or not isinstance(u, str):
-        return ""
-    u = u.strip()
-    if u.startswith("http"):
-        return u
-    if u.startswith("//"):
-        return "https:" + u
-    return IMG_BASE.rstrip("/") + "/" + u.lstrip("/")
+# ================= EXACT FIELD EXTRACTORS =================
 
 def extract_name(it):
-    for k in NAME_KEYS:
+    """title → name → slug → ..."""
+    for k in ("title", "name", "channel_name", "display_name",
+              "tv_name", "label", "title_en", "title_bn", "slug"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
             return v.strip()
         if isinstance(v, dict):
-            for kk in ("en", "bn", "title", "name", "default"):
+            for kk in ("en", "bn", "title", "name"):
                 vv = v.get(kk)
                 if isinstance(vv, str) and vv.strip():
                     return vv.strip()
+    # translations
     tr = it.get("translations")
     if isinstance(tr, list):
         for t in tr:
@@ -226,71 +212,122 @@ def extract_name(it):
     return ""
 
 def extract_logo(it):
-    # 1) images object
-    images = it.get("images") or {}
+    """
+    images.poster_url  → main source
+    If starts with '/' → prepend IMG_BASE
+    Fallback: any image key
+    """
+    # 1) EXACT: images.poster_url
+    images = it.get("images")
     if isinstance(images, dict):
-        for k in LOGO_KEYS_IMG:
+        poster = images.get("poster_url")
+        if isinstance(poster, str) and poster.strip():
+            return fix_logo_url(poster)
+        # other image fields
+        for k in ("thumbnail_url", "poster_wide_url", "thumbnail_wide_url",
+                  "logo", "logo_url", "icon", "icon_url", "image", "url"):
             v = images.get(k)
             if isinstance(v, str) and v.strip():
-                return fix_url(v)
+                return fix_logo_url(v)
     if isinstance(images, list) and images:
         for im in images:
             if isinstance(im, dict):
-                for k in ("url", "src", "poster_url", "thumbnail_url", "path"):
+                for k in ("poster_url", "url", "src", "thumbnail_url"):
                     v = im.get(k)
                     if isinstance(v, str) and v.strip():
-                        return fix_url(v)
+                        return fix_logo_url(v)
 
-    # 2) top-level keys
-    for k in LOGO_KEYS_TOP:
+    # 2) top-level image keys
+    for k in ("poster_url", "logo", "logo_url", "icon", "icon_url",
+              "image", "image_url", "thumbnail", "thumbnail_url", "cover_url"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
-            return fix_url(v)
-        if isinstance(v, dict):
-            for kk in ("url", "src", "poster_url", "thumbnail_url", "path"):
-                vv = v.get(kk)
-                if isinstance(vv, str) and vv.strip():
-                    return fix_url(vv)
+            return fix_logo_url(v)
 
-    # 3) regex fallback
-    def scan(obj, d=0):
-        if d > 5:
-            return ""
-        if isinstance(obj, str):
-            m = IMG_RE.search(obj)
-            return m.group(0) if m else ""
-        if isinstance(obj, list):
-            for x in obj:
-                r = scan(x, d + 1)
-                if r:
-                    return r
-        if isinstance(obj, dict):
-            for v in obj.values():
-                r = scan(v, d + 1)
-                if r:
-                    return r
+    return ""
+
+def fix_logo_url(url):
+    """'/storage/...' → 'https://web.aynaott.com/storage/...'"""
+    if not url or not isinstance(url, str):
         return ""
-    return fix_url(scan(it))
+    url = url.strip()
+    if url.startswith("http://") or url.startswith("https://"):
+        return url
+    if url.startswith("//"):
+        return "https:" + url
+    # prepend base
+    return IMG_BASE.rstrip("/") + "/" + url.lstrip("/")
 
 def extract_group(it, name):
-    tax = it.get("taxonomies") or {}
+    """
+    taxonomies.category[].slug → group  (e.g. 'channel-bangla')
+    Then fallback to .title
+    Then fallback to name detection
+    """
+    tax = it.get("taxonomies")
     if isinstance(tax, dict):
-        for key in ("category", "categories", "genres", "genre"):
-            cats = tax.get(key) or []
-            if isinstance(cats, list):
-                for c in cats:
-                    if isinstance(c, dict):
-                        t = (c.get("title") or c.get("name") or "").strip()
-                        if t and t.lower() not in ("channels", "channel-channels"):
-                            return t
-                    elif isinstance(c, str) and c.strip():
-                        if c.lower() not in ("channels", "channel-channels"):
-                            return c.strip()
+        cats = tax.get("category") or tax.get("categories") or []
+        if isinstance(cats, list):
+            for c in cats:
+                if isinstance(c, dict):
+                    # priority: slug
+                    slug = (c.get("slug") or "").strip()
+                    if slug and slug.lower() not in ("channels", "channel-channels"):
+                        return prettify_slug(slug)
+                    # fallback: title
+                    t = (c.get("title") or c.get("name") or "").strip()
+                    if t and t.lower() not in ("channels", "channel-channels"):
+                        return t
+                elif isinstance(c, str) and c.strip():
+                    if c.lower() not in ("channels", "channel-channels"):
+                        return prettify_slug(c.strip())
+    # direct genre/category
     for k in ("genre", "category", "categories"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
-            return v.strip()
+            return prettify_slug(v.strip())
     return detect_group(name)
+
+def extract_stream(it):
+    """
+    stream.url → main source
+    If stream.urls is a list → check each
+    Fallback: deep-scan whole item
+    """
+    st = it.get("stream")
+    if isinstance(st, dict):
+        # 1) stream.url (main)
+        url = st.get("url")
+        if isinstance(url, str) and ".m3u8" in url.lower() and url.startswith("http"):
+            return url
+        # 2) stream.urls list (if not null)
+        urls = st.get("urls")
+        if isinstance(urls, list):
+            for u in urls:
+                if isinstance(u, dict):
+                    uu = u.get("url") or u.get("src")
+                    if isinstance(uu, str) and ".m3u8" in uu.lower():
+                        return uu
+                elif isinstance(u, str) and ".m3u8" in u.lower():
+                    return u
+        # 3) other stream keys
+        for k in ("hls_url", "playlist_url", "src", "link"):
+            v = st.get(k)
+            if isinstance(v, str) and ".m3u8" in v.lower():
+                return v
+
+    # top-level url
+    for k in ("url", "hls_url", "playlist_url", "stream_url", "src", "link"):
+        v = it.get(k)
+        if isinstance(v, str) and ".m3u8" in v.lower() and v.startswith("http"):
+            return v
+
+    # deep-scan fallback
+    deep = find_m3u8_deep(it)
+    if deep:
+        return next(iter(deep))
+
+    return ""
 
 # ================= PARSE =================
 def parse_api_response(data):
@@ -308,56 +345,24 @@ def parse_api_response(data):
         if not isinstance(it, dict):
             continue
 
-        name = extract_name(it)
+        stream = extract_stream(it)
+        if not stream:
+            continue
+
+        name = extract_name(it) or f"Channel {idx+1}"
         logo = extract_logo(it)
-
-        if not name:
-            has_stream = bool(find_m3u8_deep(it))
-            if not has_stream:
-                continue
-            name = f"Channel {idx+1}"
-
         group = extract_group(it, name)
 
-        # stream candidates
-        candidates = []
-        st = it.get("stream") or {}
-        if isinstance(st, dict):
-            for k in ("url", "hls_url", "playlist_url", "src", "link"):
-                v = st.get(k)
-                if isinstance(v, str) and v:
-                    candidates.append(v)
-            if isinstance(st.get("urls"), list):
-                for u in st["urls"]:
-                    if isinstance(u, dict):
-                        uu = u.get("url") or u.get("src")
-                        if uu:
-                            candidates.append(uu)
-                    elif isinstance(u, str):
-                        candidates.append(u)
+        if stream in seen_urls:
+            continue
+        seen_urls.add(stream)
 
-        for k in ("url", "hls_url", "playlist_url", "stream_url", "src", "link"):
-            v = it.get(k)
-            if isinstance(v, str) and v:
-                candidates.append(v)
-
-        candidates.extend(find_m3u8_deep(it))
-
-        for cand in candidates:
-            if not isinstance(cand, str) or ".m3u8" not in cand.lower():
-                continue
-            if not cand.startswith("http"):
-                continue
-            if cand in seen_urls:
-                continue
-            seen_urls.add(cand)
-            out.append({
-                "name":  name,
-                "logo":  logo,
-                "url":   cand,
-                "group": group,
-            })
-            break  # one URL per item (share name/logo)
+        out.append({
+            "name":  name,
+            "logo":  logo,
+            "url":   stream,
+            "group": group,
+        })
 
     # fallback: items না থাকলে page-level URL
     if not out and page_urls:
@@ -370,8 +375,11 @@ def parse_api_response(data):
             })
 
     print(f"[i] Parsed {len(out)} channels from page")
-    for x in out[:3]:
-        print(f"    → {x['name']} | logo={'Y' if x['logo'] else 'N'} | {x['group']}")
+    for x in out[:5]:
+        logo_flag = "Y" if x['logo'] else "N"
+        print(f"    → {x['name']} | logo={logo_flag} | {x['group']}")
+        if x['logo']:
+            print(f"       logo: {x['logo'][:80]}")
     return out
 
 # ================= FETCH =================
@@ -457,9 +465,9 @@ def write_playlist(channels):
 
     with open(OUTPUT, "w", encoding="utf-8") as f:
         f.write(build_header(len(channels)))
-        f.write(PINNED_ENTRY)   # ID 01 = pinned
+        f.write(PINNED_ENTRY)
         f.write("\n")
-        for i, ch in enumerate(channels, start=2):   # channels start from 02
+        for i, ch in enumerate(channels, start=2):
             num = f"{i:02d}"
             safe_name = ch["name"].replace(",", " ").replace('"', "").strip()
             display = f"{num} {safe_name}"
