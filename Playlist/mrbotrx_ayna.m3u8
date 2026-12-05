@@ -6,39 +6,39 @@
 # 👤 Author   : Mrbotrx
 # 📡 Telegram : https://t.me/iptvlinksm3u8
 # 🔢 Channels : 15
-# 🕒 Updated  : 2026-12-05 20:36 UTC  |  2026-12-06 02:36 BST
+# 🕒 Updated  : 2026-12-05 20:39 UTC  |  2026-12-06 02:39 BST
 # ═══════════════════════════════════════
 
 #EXTINF:-1 tvg-id="01" tvg-name="01 IPTV LINKS" tvg-logo="https://raw.githubusercontent.com/Mrbotrx/Mrbotrx/refs/heads/main/IPTV_LINKS_LOGO.jpg" group-title="IPTV",01 IPTV LINKS
 https://github.com/Mrbotrx/Mrbotrx/raw/refs/heads/main/IPTV_LINKS_VIDEO.mp4
 
-#EXTINF:-1 tvg-id="02" tvg-name="02 English" tvg-logo="" group-title="Live TV",02 English
-https://mediaserver.abnvideos.com/streams/abnurdu.m3u8
-#EXTINF:-1 tvg-id="03" tvg-name="03 Arabic" tvg-logo="" group-title="Live TV",03 Arabic
+#EXTINF:-1 tvg-id="02" tvg-name="02 Arabic" tvg-logo="" group-title="Live TV",02 Arabic
 https://a-cdn.klowdtv.com/live1/oan_720p/playlist.m3u8
-#EXTINF:-1 tvg-id="04" tvg-name="04 Weather" tvg-logo="" group-title="Live TV",04 Weather
-https://cdn-ue1-prod.tsv2.amagi.tv/linear/amg00684-accuweather-accuweather-plex/playlist.m3u8
-#EXTINF:-1 tvg-id="05" tvg-name="05 Top Live Tvs" tvg-logo="" group-title="Live TV",05 Top Live Tvs
-https://aenetworks-worldwartv-rakuten.amagi.tv/playlist.m3u8
-#EXTINF:-1 tvg-id="06" tvg-name="06 Türkiye" tvg-logo="" group-title="Live TV",06 Türkiye
+#EXTINF:-1 tvg-id="03" tvg-name="03 Popular Live Tvs" tvg-logo="" group-title="Live TV",03 Popular Live Tvs
+https://streams2.sofast.tv/v1/master/611d79b11b77e2f571934fd80ca1413453772ac7/eea68b79-bfe2-451e-a227-d637a5b9548a/manifest.m3u8
+#EXTINF:-1 tvg-id="04" tvg-name="04 Top Live Tvs" tvg-logo="" group-title="Live TV",04 Top Live Tvs
+https://d7x8z4yuq42qn.cloudfront.net/index_7.m3u8
+#EXTINF:-1 tvg-id="05" tvg-name="05 English" tvg-logo="" group-title="Live TV",05 English
+https://247wlive.foxweather.com/stream/index.m3u8
+#EXTINF:-1 tvg-id="06" tvg-name="06 Weather" tvg-logo="" group-title="Live TV",06 Weather
+https://livecdn.live247stream.com/discoverpakistan/web/playlist.m3u8
+#EXTINF:-1 tvg-id="07" tvg-name="07 Türkiye" tvg-logo="" group-title="Live TV",07 Türkiye
 https://edge.socialsmart.tv/naturaltv/bant1/playlist.m3u8
-#EXTINF:-1 tvg-id="07" tvg-name="07 Featured Live Tvs" tvg-logo="" group-title="Live TV",07 Featured Live Tvs
-https://dyjmyiv3bp2ez.cloudfront.net/pub-iotv9banaen8yq/liveabr/playlist.m3u8
-#EXTINF:-1 tvg-id="08" tvg-name="08 Sports" tvg-logo="" group-title="Live TV",08 Sports
+#EXTINF:-1 tvg-id="08" tvg-name="08 Football" tvg-logo="" group-title="Live TV",08 Football
+https://tvsen7.aynaott.com/shagor-backup/index.m3u8
+#EXTINF:-1 tvg-id="09" tvg-name="09 Religious" tvg-logo="" group-title="Live TV",09 Religious
+https://tvsen7.aynaott.com/takbeer/index.m3u8
+#EXTINF:-1 tvg-id="10" tvg-name="10 Sports" tvg-logo="" group-title="Live TV",10 Sports
 https://tvsen7.aynaott.com/Sports1/index.m3u8
-#EXTINF:-1 tvg-id="09" tvg-name="09 News" tvg-logo="" group-title="Live TV",09 News
-https://tvsen7.aynaott.com/vtvusa/index.m3u8
-#EXTINF:-1 tvg-id="10" tvg-name="10 Latest Live Tvs" tvg-logo="" group-title="Live TV",10 Latest Live Tvs
-https://tvsen6.aynaott.com/amc/index.m3u8
-#EXTINF:-1 tvg-id="11" tvg-name="11 Channels" tvg-logo="" group-title="Live TV",11 Channels
-https://tvsen6.aynaott.com/fbgZV3X17hwWcyfZ4pdb/index.m3u8
-#EXTINF:-1 tvg-id="12" tvg-name="12 Bangla" tvg-logo="" group-title="Live TV",12 Bangla
-https://tvsen6.aynaott.com/ryFkXfd1a4CQ7mMdc820/index.m3u8
-#EXTINF:-1 tvg-id="13" tvg-name="13 Hindi" tvg-logo="" group-title="Live TV",13 Hindi
-https://tvsen3.aynaott.com/m94BZDYb/index.m3u8
-#EXTINF:-1 tvg-id="14" tvg-name="14 Religious" tvg-logo="" group-title="Live TV",14 Religious
-https://tvsen3.aynaott.com/TJcnZW3U/index.m3u8
-#EXTINF:-1 tvg-id="15" tvg-name="15 Popular Live Tvs" tvg-logo="" group-title="Live TV",15 Popular Live Tvs
-https://tvsen3.aynaott.com/VamXuQH8/index.m3u8
-#EXTINF:-1 tvg-id="16" tvg-name="16 Football" tvg-logo="" group-title="Live TV",16 Football
-https://tvsen5.aynaott.com/kP9vX2mZ7qL5wN3t/index.m3u8
+#EXTINF:-1 tvg-id="11" tvg-name="11 Documentary" tvg-logo="" group-title="Live TV",11 Documentary
+https://tvsen3.aynaott.com/sFwCR6Fu/index.m3u8
+#EXTINF:-1 tvg-id="12" tvg-name="12 Featured Live Tvs" tvg-logo="" group-title="Live TV",12 Featured Live Tvs
+https://tvsen3.aynaott.com/Zht5VqBb/index.m3u8
+#EXTINF:-1 tvg-id="13" tvg-name="13 Kids" tvg-logo="" group-title="Live TV",13 Kids
+https://tvsen5.aynaott.com/discoveryfamily/index.m3u8
+#EXTINF:-1 tvg-id="14" tvg-name="14 Indian Bangla" tvg-logo="" group-title="Live TV",14 Indian Bangla
+https://tvsen6.aynaott.com/mzwbzfZ4/index.m3u8
+#EXTINF:-1 tvg-id="15" tvg-name="15 News" tvg-logo="" group-title="Live TV",15 News
+https://tvsen6.aynaott.com/fox5/index.m3u8
+#EXTINF:-1 tvg-id="16" tvg-name="16 Channels" tvg-logo="" group-title="Live TV",16 Channels
+https://tvsen6.aynaott.com/EWDrV5QskgarZEUBb3pU/index.m3u8
