@@ -1,3 +1,5 @@
 requests==2.32.5
 pyzipper==0.3.6
 beautifulsoup4==4.14.2
+aiohttp
+curl_cffi
