@@ -1,13 +1,13 @@
 """
-Ayna OTT V2 - FINAL FIXED
-==========================
-✅ Name       : item.title → item.slug (prettify) → name keys  [NOT category/block]
-✅ Stream     : stream.url primary + stream.urls[] (null skip) + deep-scan
-✅ Logo       : images.poster_url + prepend https://web.aynaott.com
-✅ Group      : taxonomies.category[].slug/.title only  →  fallback "Live TV"
-✅ Pagination : pagination.next_url / next_cursor follow (loop-safe)
-✅ ID         : 01 pinned, 02+ channels
-✅ Working    : HEAD → GET fallback validation
+Ayna OTT V2 - FINAL (Channel Name + Auto Update)
+==================================================
+✅ Name        : item.title → item.slug (prettify) → name keys  [NOT block/category]
+✅ Stream      : stream.url + stream.urls[] (null skip) + deep-scan
+✅ Logo        : images.poster_url + prepend https://web.aynaott.com
+✅ Group       : taxonomies.category[].slug/.title → fallback "Live TV"
+✅ Pagination  : next_url / next_cursor follow (loop-safe, all pages)
+✅ ID          : 01 pinned, 02+ channels
+✅ Working only: HEAD → GET fallback
 ✅ Speed sort + Dedupe by URL
 """
 
@@ -28,7 +28,7 @@ MAX_PAGES  = int(os.environ.get("AYNA_MAX_PAGES", "500"))
 
 OUTPUT        = "Playlist/mrbotrx_ayna.m3u8"
 TIMEOUT       = 20
-CONCURRENCY   = 25
+CONCURRENCY   = 30
 IMG_BASE      = "https://web.aynaott.com"
 DEFAULT_GROUP = "Live TV"
 
@@ -82,18 +82,15 @@ def http_get(url, params=None):
 
 # ================= UTIL =================
 def prettify_slug(slug):
-    """'channel-i' → 'Channel I'"""
     if not slug or not isinstance(slug, str):
         return ""
     parts = [w for w in re.split(r"[-_]+", slug.strip()) if w]
-    if not parts:
-        return ""
-    return " ".join(w.capitalize() for w in parts)
+    return " ".join(w.capitalize() for w in parts) if parts else ""
 
 # ================= REGEX =================
 M3U8_RE = re.compile(r'https?://[^\s"\'<>\\]+?\.m3u8[^\s"\'<>\\]*', re.IGNORECASE)
 
-def find_m3u8_deep(obj, depth=0, max_depth=12, seen=None):
+def find_m3u8_deep(obj, depth=0, max_depth=15, seen=None):
     if seen is None:
         seen = set()
     if depth > max_depth:
@@ -112,12 +109,8 @@ def find_m3u8_deep(obj, depth=0, max_depth=12, seen=None):
         return seen
     return seen
 
-# ================= FIND ITEMS — ONLY blocks[].items[] =================
+# ================= FIND ITEMS (blocks[].items[]) =================
 def find_items(data, depth=0):
-    """
-    block metadata (title="Channels", layout, variant) সম্পূর্ণ IGNORE।
-    শুধুমাত্র blocks[].items[] থেকে item নেয়।
-    """
     if depth > 8:
         return []
     if isinstance(data, list):
@@ -138,7 +131,6 @@ def find_items(data, depth=0):
                     collected.extend(x for x in d_items if isinstance(x, dict))
             if collected:
                 return collected
-        # fallback (non-blocks API)
         for k in ("items", "data", "results", "related", "channels",
                   "list", "records", "rows", "videos"):
             v = data.get(k)
@@ -158,31 +150,26 @@ def find_items(data, depth=0):
                 return r
     return []
 
-# ================= NAME =================
+# ================= NAME (FIXED) =================
 def extract_name(it):
     """
-    ITEM-LEVEL only:
-      1) title   → "Channel I"
-      2) slug    → "channel-i" → "Channel I"
-      3) name / channel_name / display_name / tv_name / label
-    NEVER from category, NEVER from block.title
+    item.title → "Channel I"
+    item.slug  → "channel-i" → "Channel I"
+    NEVER from block.title="Channels" or category.
     """
     v = it.get("title")
     if isinstance(v, str) and v.strip():
         return v.strip()
-
     v = it.get("slug")
     if isinstance(v, str) and v.strip():
-        pretty = prettify_slug(v)
-        if pretty:
-            return pretty
-
+        p = prettify_slug(v)
+        if p:
+            return p
     for k in ("name", "channel_name", "display_name", "tv_name",
               "label", "title_en", "title_bn"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
             return v.strip()
-
     return ""
 
 # ================= LOGO =================
@@ -223,12 +210,8 @@ def extract_logo(it):
             return fix_logo_url(v)
     return ""
 
-# ================= GROUP — NO AUTO =================
+# ================= GROUP (no auto) =================
 def extract_group(it):
-    """
-    শুধু taxonomies.category[].slug / .title
-    fallback = "Live TV"
-    """
     tax = it.get("taxonomies")
     if isinstance(tax, dict):
         cats = tax.get("category") or tax.get("categories") or []
@@ -237,34 +220,33 @@ def extract_group(it):
                 if isinstance(c, dict):
                     slug = (c.get("slug") or "").strip()
                     if slug and slug.lower() not in ("channels", "channel-channels"):
-                        pretty = prettify_slug(slug)
-                        if pretty:
-                            return pretty
+                        p = prettify_slug(slug)
+                        if p:
+                            return p
                     t = (c.get("title") or c.get("name") or "").strip()
                     if t and t.lower() not in ("channels", "channel-channels"):
                         return t
                 elif isinstance(c, str) and c.strip():
                     if c.lower() not in ("channels", "channel-channels"):
-                        pretty = prettify_slug(c.strip())
-                        if pretty:
-                            return pretty
+                        p = prettify_slug(c.strip())
+                        if p:
+                            return p
     for k in ("genre", "category", "categories"):
         v = it.get(k)
         if isinstance(v, str) and v.strip():
-            pretty = prettify_slug(v.strip())
-            if pretty:
-                return pretty
+            p = prettify_slug(v.strip())
+            if p:
+                return p
     return DEFAULT_GROUP
 
 # ================= STREAMS =================
 def extract_streams(it):
-    """Return list of unique m3u8 URLs from an item."""
     urls = []
     st = it.get("stream")
     if isinstance(st, dict):
         if isinstance(st.get("url"), str) and ".m3u8" in st["url"].lower():
             urls.append(st["url"])
-        if isinstance(st.get("urls"), list):   # null হলে skip
+        if isinstance(st.get("urls"), list):
             for u in st["urls"]:
                 if isinstance(u, dict):
                     uu = u.get("url") or u.get("src")
@@ -287,6 +269,10 @@ def extract_streams(it):
 def parse_api_response(data):
     items = find_items(data)
     print(f"[i] find_items → {len(items)} items")
+
+    page_urls = list(find_m3u8_deep(data))
+    if page_urls:
+        print(f"[i] page-level m3u8 → {len(page_urls)}")
 
     out = []
     seen_urls = set()
@@ -313,7 +299,19 @@ def parse_api_response(data):
                 "url":   u,
                 "group": group,
             })
-            break  # one stream per item
+            break
+
+    if not out and page_urls:
+        for i, u in enumerate(page_urls):
+            if u in seen_urls:
+                continue
+            seen_urls.add(u)
+            out.append({
+                "name":  f"Live {i+1}",
+                "logo":  "",
+                "url":   u,
+                "group": DEFAULT_GROUP,
+            })
 
     print(f"[i] Parsed {len(out)} channels from page")
     for x in out[:5]:
