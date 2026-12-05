@@ -5,34 +5,32 @@
 # 📺 Playlist : Mrbotrx_ayna.m3u8
 # 👤 Author   : Mrbotrx
 # 📡 Telegram : https://t.me/iptvlinksm3u8
-# 🔢 Channels : 12
-# 🕒 Updated  : 2026-12-05 20:14 UTC  |  2026-12-06 02:14 BST
+# 🔢 Channels : 11
+# 🕒 Updated  : 2026-12-05 20:20 UTC  |  2026-12-06 02:20 BST
 # ═══════════════════════════════════════
 
 #EXTINF:-1 tvg-id="01" tvg-name="01 IPTV LINKS" tvg-logo="https://raw.githubusercontent.com/Mrbotrx/Mrbotrx/refs/heads/main/IPTV_LINKS_LOGO.jpg" group-title="IPTV",01 IPTV LINKS
 https://github.com/Mrbotrx/Mrbotrx/raw/refs/heads/main/IPTV_LINKS_VIDEO.mp4
 
-#EXTINF:-1 tvg-id="02" tvg-name="02 English" tvg-logo="" group-title="General",02 English
+#EXTINF:-1 tvg-id="02" tvg-name="02 Weather" tvg-logo="" group-title="General",02 Weather
 https://247wlive.foxweather.com/stream/index.m3u8
-#EXTINF:-1 tvg-id="03" tvg-name="03 Kids" tvg-logo="" group-title="Kids",03 Kids
-https://2-fss-2.streamhoster.com/pl_140/amlst:200914-1298290/playlist.m3u8
-#EXTINF:-1 tvg-id="04" tvg-name="04 Weather" tvg-logo="" group-title="General",04 Weather
-https://jukin-weatherspy-2-in.samsung.wurl.tv/playlist.m3u8
-#EXTINF:-1 tvg-id="05" tvg-name="05 Sports" tvg-logo="" group-title="Sports",05 Sports
+#EXTINF:-1 tvg-id="03" tvg-name="03 Sports" tvg-logo="" group-title="Sports",03 Sports
 https://1nyaler.streamhostingcdn.top/stream/23/index.m3u8
-#EXTINF:-1 tvg-id="06" tvg-name="06 Türkiye" tvg-logo="" group-title="General",06 Türkiye
+#EXTINF:-1 tvg-id="04" tvg-name="04 English" tvg-logo="" group-title="General",04 English
+https://tvsen1.aynaott.com/shn6jGTk/index.m3u8
+#EXTINF:-1 tvg-id="05" tvg-name="05 Türkiye" tvg-logo="" group-title="General",05 Türkiye
 https://edge.socialsmart.tv/naturaltv/bant1/playlist.m3u8
-#EXTINF:-1 tvg-id="07" tvg-name="07 Movie" tvg-logo="" group-title="Movies",07 Movie
-https://tvsen7.aynaott.com/hbo/index.m3u8
-#EXTINF:-1 tvg-id="08" tvg-name="08 Featured Live Tvs" tvg-logo="" group-title="General",08 Featured Live Tvs
-https://tvsen3.aynaott.com/Zht5VqBb/index.m3u8
-#EXTINF:-1 tvg-id="09" tvg-name="09 Religious" tvg-logo="" group-title="General",09 Religious
-https://tvsen3.aynaott.com/z24qLsqV/index.m3u8
-#EXTINF:-1 tvg-id="10" tvg-name="10 News" tvg-logo="" group-title="News",10 News
-https://tvsen7.aynaott.com/vtvusa/index.m3u8
-#EXTINF:-1 tvg-id="11" tvg-name="11 Popular Live Tvs" tvg-logo="" group-title="General",11 Popular Live Tvs
-https://tvsen6.aynaott.com/Epm7WrFa/index.m3u8
-#EXTINF:-1 tvg-id="12" tvg-name="12 Hindi" tvg-logo="" group-title="General",12 Hindi
-https://tvsen6.aynaott.com/CiPT1VTG8bVekeAZiibd/index.m3u8
-#EXTINF:-1 tvg-id="13" tvg-name="13 Channels" tvg-logo="" group-title="General",13 Channels
-https://tvsen5.aynaott.com/P3y2URgG7LDe/index.m3u8
+#EXTINF:-1 tvg-id="06" tvg-name="06 Bangla" tvg-logo="" group-title="General",06 Bangla
+https://tvsen5.aynaott.com/ba47dHpDk3Se/index.m3u8
+#EXTINF:-1 tvg-id="07" tvg-name="07 Channels" tvg-logo="" group-title="General",07 Channels
+https://tvsen5.aynaott.com/xV4jEKf3D9zc/index.m3u8
+#EXTINF:-1 tvg-id="08" tvg-name="08 Kids" tvg-logo="" group-title="Kids",08 Kids
+https://tvsen5.aynaott.com/discoveryfamily/index.m3u8
+#EXTINF:-1 tvg-id="09" tvg-name="09 Popular Live Tvs" tvg-logo="" group-title="General",09 Popular Live Tvs
+https://tvsen6.aynaott.com/55xNrLdf/index.m3u8
+#EXTINF:-1 tvg-id="10" tvg-name="10 Top Live Tvs" tvg-logo="" group-title="General",10 Top Live Tvs
+https://tvsen6.aynaott.com/kolkatatv/index.m3u8
+#EXTINF:-1 tvg-id="11" tvg-name="11 Documentary" tvg-logo="" group-title="General",11 Documentary
+https://tvsen3.aynaott.com/sFwCR6Fu/index.m3u8
+#EXTINF:-1 tvg-id="12" tvg-name="12 Movie" tvg-logo="" group-title="Movies",12 Movie
+https://tvsen3.aynaott.com/VamXuQH8/index.m3u8
