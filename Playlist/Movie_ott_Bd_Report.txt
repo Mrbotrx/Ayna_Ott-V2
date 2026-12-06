@@ -1,20 +1,20 @@
 MOVIE OTT BD UPDATE REPORT
 =============================================
-Generated: 2026-12-06 18:21:15 Asia/Dhaka
+Generated: 2026-12-07 02:48:41 Asia/Dhaka
 
-Total Movies: 348
+Total Movies: 347
 Playable Movies: 21
-Metadata Only: 327
+Metadata Only: 326
 API Denied: 0
 Total Channels: 22
 
 ACCESS LEVEL STATISTICS
 =============================================
-subscription: 348
+subscription: 347
 
 UNPLAYABLE REASONS
 =============================================
-Stream unavailable: 326
+Stream unavailable: 325
   - Frozen 2013
   - Your Name 2016
   - Ranjana Ami Abar Ashbo (2025)
@@ -312,34 +312,33 @@ Stream unavailable: 326
   - Dangal (2025)
   - The Delta Force (2025)
   - Blue Lagoon The Awakening (2025)
-  - Tamasha (2025)
   - Killing Daddy (2026)
   - Beneath Hill 60 (2025)
-  - The Amazing Spider Man 2 (2026)
-  - Dead Man Down (2025)
+  - Tamasha (2025)
   - Baadshah (2025)
+  - Dead Man Down (2025)
+  - The Amazing Spider Man 2 (2026)
   - Kraken Tentacles of the Deep (2025)
-  - O Saathiya (2025)
-  - Om Shanti Om (2025)
-  - Edge of the Garden (2025)
   - Horror Story (2025)
-  - Rise of the Planet of the Apes (2025)
   - Thuppakki (2025)
+  - Om Shanti Om (2025)
   - Kingdom of the Planet of the Apes (2025)
+  - Rise of the Planet of the Apes (2025)
+  - Edge of the Garden (2025)
+  - O Saathiya (2025)
   - Armageddon (2025)
   - Infini (2026)
-  - Furiosa A Mad Max Saga (2025)
-  - The Last Survivors (2026)
   - Namak Haraam (2025)
-  - Iqbal (2025)
   - Shanghai (2025)
   - Malli Malli Idhi Rani Roju (2025)
-  - The Hunger Games (2025)
-  - Boro Bhai (2025)
-  - Far North (2025)
-  - Devil's Playground (2025)
-  - Black Friday (2025)
+  - Furiosa A Mad Max Saga (2025)
+  - Iqbal (2025)
   - Jodhaa Akbar (2025)
+  - The Last Survivors (2026)
+  - Devil's Playground (2025)
+  - The Hunger Games (2025)
+  - Far North (2025)
+  - Black Friday (2025)
   - Hameshaa (2025)
 Duplicate stream: 1
   - SOB PREMER GOLPO EK NOY (2025)
