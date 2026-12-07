@@ -1,20 +1,20 @@
 MOVIE OTT BD UPDATE REPORT
 =============================================
-Generated: 2026-12-07 08:45:36 Asia/Dhaka
+Generated: 2026-12-07 19:58:22 Asia/Dhaka
 
-Total Movies: 347
+Total Movies: 346
 Playable Movies: 21
-Metadata Only: 326
+Metadata Only: 325
 API Denied: 0
 Total Channels: 22
 
 ACCESS LEVEL STATISTICS
 =============================================
-subscription: 347
+subscription: 346
 
 UNPLAYABLE REASONS
 =============================================
-Stream unavailable: 325
+Stream unavailable: 324
   - Frozen 2013
   - Your Name 2016
   - Ranjana Ami Abar Ashbo (2025)
@@ -305,22 +305,22 @@ Stream unavailable: 325
   - Drishyam (2025)
   - Lafangey Parindey (2025)
   - Pan (2026)
-  - Prem Ratan Dhan Payo (2025)
   - Date Night (2025)
+  - Prem Ratan Dhan Payo (2025)
   - Closed Circuit (2025)
   - Man of Steel (2026)
   - The Delta Force (2025)
-  - Dangal (2025)
   - Killing Daddy (2026)
   - Blue Lagoon The Awakening (2025)
+  - Dangal (2025)
   - Tamasha (2025)
   - Beneath Hill 60 (2025)
-  - The Amazing Spider Man 2 (2026)
   - Dead Man Down (2025)
   - Baadshah (2025)
+  - The Amazing Spider Man 2 (2026)
+  - Kraken Tentacles of the Deep (2025)
   - Om Shanti Om (2025)
   - Rise of the Planet of the Apes (2025)
-  - Kraken Tentacles of the Deep (2025)
   - Horror Story (2025)
   - Edge of the Garden (2025)
   - O Saathiya (2025)
@@ -329,16 +329,15 @@ Stream unavailable: 325
   - Armageddon (2025)
   - Infini (2026)
   - Shanghai (2025)
-  - Jodhaa Akbar (2025)
-  - Malli Malli Idhi Rani Roju (2025)
-  - The Last Survivors (2026)
-  - Furiosa A Mad Max Saga (2025)
   - Iqbal (2025)
   - Namak Haraam (2025)
-  - The Hunger Games (2025)
+  - Jodhaa Akbar (2025)
+  - Malli Malli Idhi Rani Roju (2025)
+  - Furiosa A Mad Max Saga (2025)
+  - The Last Survivors (2026)
   - Far North (2025)
   - Boro Bhai (2025)
   - Black Friday (2025)
-  - Hameshaa (2025)
+  - Devil's Playground (2025)
 Duplicate stream: 1
   - SOB PREMER GOLPO EK NOY (2025)
