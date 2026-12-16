@@ -1,20 +1,20 @@
 MOVIE OTT BD UPDATE REPORT
 =============================================
-Generated: 2026-12-16 13:06:19 Asia/Dhaka
+Generated: 2026-12-17 00:12:33 Asia/Dhaka
 
-Total Movies: 341
+Total Movies: 340
 Playable Movies: 21
-Metadata Only: 320
+Metadata Only: 319
 API Denied: 0
 Total Channels: 22
 
 ACCESS LEVEL STATISTICS
 =============================================
-subscription: 341
+subscription: 340
 
 UNPLAYABLE REASONS
 =============================================
-Stream unavailable: 319
+Stream unavailable: 318
   - Frozen 2013
   - Your Name 2016
   - Ranjana Ami Abar Ashbo (2025)
@@ -305,34 +305,33 @@ Stream unavailable: 319
   - Drishyam (2025)
   - Lafangey Parindey (2025)
   - Date Night (2025)
-  - Man of Steel (2026)
-  - Dangal (2025)
   - Pan (2026)
+  - Dangal (2025)
   - Killing Daddy (2026)
+  - Man of Steel (2026)
   - Prem Ratan Dhan Payo (2025)
   - Blue Lagoon The Awakening (2025)
+  - The Delta Force (2025)
   - The Amazing Spider Man 2 (2026)
   - Closed Circuit (2025)
-  - The Delta Force (2025)
   - Tamasha (2025)
-  - O Saathiya (2025)
-  - Kraken Tentacles of the Deep (2025)
   - Dead Man Down (2025)
+  - Kraken Tentacles of the Deep (2025)
   - Namak Haraam (2025)
-  - Om Shanti Om (2025)
-  - Thuppakki (2025)
-  - Beneath Hill 60 (2025)
-  - Edge of the Garden (2025)
   - Baadshah (2025)
   - Rise of the Planet of the Apes (2025)
-  - Malli Malli Idhi Rani Roju (2025)
+  - Beneath Hill 60 (2025)
+  - Thuppakki (2025)
+  - O Saathiya (2025)
+  - Om Shanti Om (2025)
+  - Edge of the Garden (2025)
   - Black Friday (2025)
+  - Malli Malli Idhi Rani Roju (2025)
   - Kingdom of the Planet of the Apes (2025)
-  - Infini (2026)
   - Jodhaa Akbar (2025)
-  - Horror Story (2025)
-  - Armageddon (2025)
   - Iqbal (2025)
   - Shanghai (2025)
+  - Infini (2026)
+  - Armageddon (2025)
 Duplicate stream: 1
   - SOB PREMER GOLPO EK NOY (2025)
