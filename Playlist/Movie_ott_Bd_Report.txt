@@ -1,6 +1,6 @@
 MOVIE OTT BD UPDATE REPORT
 =============================================
-Generated: 2026-12-20 07:17:13 Asia/Dhaka
+Generated: 2026-12-20 12:48:26 Asia/Dhaka
 
 Total Movies: 341
 Playable Movies: 21
@@ -304,31 +304,31 @@ Stream unavailable: 319
   - Dishoom (2025)
   - Drishyam (2025)
   - Lafangey Parindey (2025)
-  - Man of Steel (2026)
   - Pan (2026)
+  - Man of Steel (2026)
   - Date Night (2025)
   - Dangal (2025)
+  - Blue Lagoon The Awakening (2025)
   - Killing Daddy (2026)
   - The Delta Force (2025)
-  - Blue Lagoon The Awakening (2025)
   - Prem Ratan Dhan Payo (2025)
   - Closed Circuit (2025)
   - The Amazing Spider Man 2 (2026)
-  - Namak Haraam (2025)
-  - O Saathiya (2025)
-  - Tamasha (2025)
-  - Om Shanti Om (2025)
-  - Kraken Tentacles of the Deep (2025)
   - Thuppakki (2025)
   - Baadshah (2025)
+  - Tamasha (2025)
+  - Namak Haraam (2025)
+  - O Saathiya (2025)
+  - Om Shanti Om (2025)
+  - Kraken Tentacles of the Deep (2025)
   - Dead Man Down (2025)
   - Jodhaa Akbar (2025)
   - Black Friday (2025)
-  - Rise of the Planet of the Apes (2025)
+  - Malli Malli Idhi Rani Roju (2025)
   - Beneath Hill 60 (2025)
   - Kingdom of the Planet of the Apes (2025)
   - Infini (2026)
-  - Malli Malli Idhi Rani Roju (2025)
+  - Rise of the Planet of the Apes (2025)
   - Armageddon (2025)
   - Iqbal (2025)
   - Shanghai (2025)
