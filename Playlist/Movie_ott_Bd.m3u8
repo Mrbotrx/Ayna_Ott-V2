@@ -18,7 +18,7 @@
 #
 # =====================================
 
-#EXTINF:-1 tvg-id="" tvg-name="Mirror Mirror (2012)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-07-27/tmdb_content_mirror-mirror-2012-poster-eYWiew.jpg" group-title="Tarsem Singh",Mirror Mirror (2012)
+#EXTINF:-1 tvg-id="" tvg-name="Mirror Mirror (2012)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-07-27/tmdb_content_mirror-mirror-2012-poster-eYWiew.jpg" group-title="Jacob Grimm",Mirror Mirror (2012)
 https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
 
 #EXTINF:-1 tvg-id="" tvg-name="Emelie (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/9e1bdc2a8f6f0fb6b3bb8558d2fab9c7.jpg" group-title="Michael Thelin",Emelie (2026)
@@ -57,7 +57,7 @@ https://vods2.aynaott.com/vod/movies/english_old/Silent_Love_(2024).mp4/index.m3
 #EXTINF:-1 tvg-id="" tvg-name="Selma (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/06f47605836be1e09d396e73c32b93ff.jpg" group-title="Common",Selma (2026)
 https://vods2.aynaott.com/vod/movies/english_old/Selma_(2014).mp4/index.m3u8
 
-#EXTINF:-1 tvg-id="" tvg-name="Slow West (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/598eed0e71406a82605439df90ef1eec.jpg" group-title="Adventure",Slow West (2026)
+#EXTINF:-1 tvg-id="" tvg-name="Slow West (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/598eed0e71406a82605439df90ef1eec.jpg" group-title="Drama",Slow West (2026)
 https://vods2.aynaott.com/vod/movies/english_old/Slow_West_(2015).mp4/index.m3u8
 
 #EXTINF:-1 tvg-id="" tvg-name="Sleeping with Other People (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/bf351cdd2ed6880a4a903621b33d6445.jpg" group-title="Amanda Peet",Sleeping with Other People (2026)
@@ -72,10 +72,10 @@ https://vods2.aynaott.com/vod/movies/english_old/The_Girl_King_(2015).mp4/index.
 #EXTINF:-1 tvg-id="" tvg-name="Tell (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/743bf43574d441347636c79f6282a168.jpg" group-title="Timothy Williams",Tell (2026)
 https://vods2.aynaott.com/vod/movies/english_old/Tell_(2014).mp4/index.m3u8
 
-#EXTINF:-1 tvg-id="" tvg-name="Spare Parts (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/f15d67bb3e3b49d69716c026e37246ed.jpg" group-title="Sean McNamara",Spare Parts (2026)
+#EXTINF:-1 tvg-id="" tvg-name="Spare Parts (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/f15d67bb3e3b49d69716c026e37246ed.jpg" group-title="Drama",Spare Parts (2026)
 https://vods2.aynaott.com/vod/movies/english_old/Spare_Parts_(2015).mp4/index.m3u8
 
-#EXTINF:-1 tvg-id="" tvg-name="Strange Magic (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/7b59fc2c23e7f3c9acbba74a65eb40f3.jpg" group-title="Kristin Chenoweth",Strange Magic (2026)
+#EXTINF:-1 tvg-id="" tvg-name="Strange Magic (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/7b59fc2c23e7f3c9acbba74a65eb40f3.jpg" group-title="Music",Strange Magic (2026)
 https://vods2.aynaott.com/vod/movies/english_old/Strange_Magic_(2015).mp4/index.m3u8
 
 #EXTINF:-1 tvg-id="" tvg-name="Everyday Miracles (2026)" tvg-logo="https://web.aynaott.com/storage/019dd92f-107c-7056-9e79-e5233f6e51d9/uploads/images/2026-06-24/d2918281bc9438b375d93cd6057625d1.jpg" group-title="John McCarthy",Everyday Miracles (2026)
